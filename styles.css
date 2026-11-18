@@ -34,7 +34,7 @@
   --font-mono: 'Fredoka', system-ui, sans-serif;
   --r-card: 24px; --r-chip: 999px; --r-btn: 999px; --r-sheet: 28px;
   --icon-sw: 2.1; --big: 46px; --head-weight: 600;
-  --gauge: none; --art: block;
+  --gauge: block; --art: block;
   --gap: 14px; --pad: 18px;
 }
 [data-theme="cozy"] {
@@ -288,3 +288,11 @@ pre.summary { white-space: pre-wrap; font-family: var(--font-body); font-size: 1
    innerHeight, so the shell stays inside it and the home-indicator padding (which would land in the unpainted strip) is dropped. */
 html[data-vfix] .bottombar { padding-bottom: 0; }
 html[data-vfix] .sheet { box-shadow: 0 80px 0 var(--bg); }
+
+/* Cozy: gauge on the butter feed card */
+[data-theme="cozy"] .gauge, [data-theme="cozy-night"] .gauge { height: 10px; border-radius: 999px; background: rgba(74, 58, 72, .16); }
+[data-theme="cozy"] .gauge .fill, [data-theme="cozy-night"] .gauge .fill { background: #B24A63; border-radius: 999px; transition: background .4s; }
+[data-theme="cozy"] .gauge.alert .fill, [data-theme="cozy-night"] .gauge.alert .fill { background: #C2432A; }
+[data-theme="cozy"] .gauge i, [data-theme="cozy-night"] .gauge i { top: -2px; height: 14px; background: rgba(74, 58, 72, .28); }
+[data-theme="cozy"] .gauge b, [data-theme="cozy-night"] .gauge b { top: -4px; height: 18px; background: var(--card-text); opacity: .6; }
+[data-theme="cozy"] .gauge-labels, [data-theme="cozy-night"] .gauge-labels { color: var(--card-muted); font-size: 12px; }
