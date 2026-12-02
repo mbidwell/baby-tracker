@@ -45,6 +45,7 @@ const SCREENS = [
   ['tasks', 'preview=tasks'],
   ['tasks-empty', 'preview=tasks&empty=1'],
   ['trends', 'preview=trends'],
+  ['undo', 'preview=timeline&undo=1'],
 ];
 const SHEETS = ['feed', 'diaper', 'more', 'med', 'measure', 'note', 'pastsleep', 'edit', 'task', 'taskedit', 'taskdetail', 'calendar', 'settings', 'look', 'name'];
 const CASES = [

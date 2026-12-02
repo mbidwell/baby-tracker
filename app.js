@@ -361,11 +361,47 @@ function patchEvent(id, patch) {
   enqueue({ op: 'update', table: 'events', id, patch });
   render();
 }
+/* Delete with undo: the entry leaves the screen at once, but the delete is only sent after the undo window
+   (or as soon as the app is hidden). Undo puts it back as if nothing happened. */
+const UNDO_MS = 6000;
+let pendingDel = null;
 function removeEvent(id) {
+  commitDelete();
+  const row = S.events.find((x) => x.id === id);
+  if (!row) return;
   S.events = S.events.filter((x) => x.id !== id);
-  enqueue({ op: 'delete', table: 'events', id });
   render();
+  pendingDel = { row, timer: setTimeout(commitDelete, UNDO_MS) };
+  undoBar(eventTitle(row) + ' deleted', () => {
+    if (!pendingDel || pendingDel.row.id !== id) return;
+    clearTimeout(pendingDel.timer); pendingDel = null;
+    if (!S.events.some((x) => x.id === id)) S.events.push(row);
+    sortEvents(); render(); toast('Restored');
+  });
 }
+function commitDelete() {
+  if (!pendingDel) return;
+  const { row, timer } = pendingDel;
+  clearTimeout(timer); pendingDel = null;
+  hideUndo();
+  enqueue({ op: 'delete', table: 'events', id: row.id });
+}
+let undoTimer;
+function undoBar(msg, onUndo) {
+  let bar = $('#undo');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'undo'; bar.setAttribute('role', 'status'); bar.setAttribute('aria-live', 'polite');
+    document.body.appendChild(bar);
+  }
+  bar.innerHTML = '<span>' + esc(msg) + '</span><button class="undo-btn" type="button">Undo</button>';
+  $('.undo-btn', bar).addEventListener('click', () => { hideUndo(); onUndo(); });
+  $('#toast').classList.remove('show');
+  bar.classList.add('show');
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(hideUndo, UNDO_MS);
+}
+function hideUndo() { clearTimeout(undoTimer); const b = $('#undo'); if (b) b.classList.remove('show'); }
 function addTask(row) {
   row = Object.assign({ id: uid(), recurrence: 'none', created_by_name: displayName() }, row);
   S.tasks.push(row);
@@ -1012,11 +1048,7 @@ function editSheet(id) {
         const b = ev.target.closest('[data-s]');
         if (!b) return;
         if (b.dataset.s === 'del') {
-          $('#delzone', el).innerHTML = '<p style="margin:0 0 10px">Delete this entry?</p><div class="confirm"><button class="btn" data-s="cancel-del">Cancel</button><button class="btn danger" data-s="confirm-del">Yes, delete</button></div>';
-        } else if (b.dataset.s === 'cancel-del') {
-          $('#delzone', el).innerHTML = '<button class="btn danger big" data-s="del">' + ic('trash') + 'Delete</button>';
-        } else if (b.dataset.s === 'confirm-del') {
-          removeEvent(id); close(); toast('Deleted');
+          close(); removeEvent(id);
         } else if (b.dataset.s === 'save') {
           const patch = { notes: $('#f-notes', el).value.trim() || null };
           const st = dtVal(el, 'fs');
@@ -1337,12 +1369,13 @@ setInterval(() => { if (S.user && qLoad().length) flush(); updateSyncUI(); }, 50
 window.addEventListener('online', () => { flush().then(() => S.user && loadAll().then(render)); updateSyncUI(); });
 window.addEventListener('offline', updateSyncUI);
 document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') commitDelete(); // don't leave a delete waiting while the app is closed
   if (document.visibilityState === 'visible') applyTheme();
   if (document.visibilityState === 'visible' && S.user && S.started) { flush().then(() => loadAll().then(render)); }
 });
 
 /* ---------- Local preview: sample data (made up), no network ---------- */
-// Screens: home, timeline, tasks, trends, signin. Extras: sheet=<name>, asleep=1, tummy=1, empty=1.
+// Screens: home, timeline, tasks, trends, signin. Extras: sheet=<name>, asleep=1, tummy=1, empty=1, undo=1, kb=<px>.
 function previewData(q) {
   const now = Date.now(), iso = (t) => new Date(t).toISOString();
   const ev = [], tasks = [];
@@ -1387,6 +1420,7 @@ function previewBoot() {
     taskdetail: () => task && taskDetailSheet(task.id), calendar: () => task && calendarSheet(task.id)
   };
   if (SHEETS[P.sheet]) SHEETS[P.sheet]();
+  if (q.get('undo') && feed) removeEvent(feed.id); // shows the undo bar
 }
 
 (async function boot() {
