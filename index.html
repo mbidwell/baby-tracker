@@ -17,13 +17,35 @@
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500&family=Barlow+Condensed:wght@600&family=IBM+Plex+Mono:wght@400;500&family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 <script>
+  // Local preview (screenshots only): ?preview=<screen>&theme=&tone=&clock=HH:MM&day=YYYY-MM-DD&sheet=
+  // Sample data, no network, nothing saved. Ignored on any host that is not this computer.
+  (function () {
+    var h = location.hostname, q = new URLSearchParams(location.search);
+    var local = h === 'localhost' || h === '127.0.0.1' || h === '[::1]' || /\.localhost$/.test(h);
+    if (!local || !q.get('preview')) return;
+    var P = { screen: q.get('preview'), theme: q.get('theme') || 'night-shift', tone: q.get('tone') || 'auto', sheet: q.get('sheet') || '', q: q };
+    var c = /^(\d{1,2}):(\d{2})$/.exec(q.get('clock') || ''), dy = /^(\d{4})-(\d{2})-(\d{2})$/.exec(q.get('day') || '');
+    if (c || dy) {
+      // Shift the page's clock so every "now" in the app follows the preview time.
+      var R = Date, at = new R();
+      if (dy) at.setFullYear(+dy[1], +dy[2] - 1, +dy[3]);
+      if (c) at.setHours(+c[1], +c[2], 0, 0);
+      var off = at.getTime() - R.now();
+      window.Date = class extends R {
+        constructor(...a) { if (a.length) super(...a); else super(R.now() + off); }
+        static now() { return R.now() + off; }
+      };
+    }
+    window.BT_PREVIEW = P;
+  })();
   // Apply the saved look before first paint to avoid a flash.
   (function () {
     try {
-      var t = localStorage.getItem('bt_theme') || 'night-shift';
+      var P = window.BT_PREVIEW;
+      var t = P ? P.theme : (localStorage.getItem('bt_theme') || 'night-shift');
       if (t === 'cozy-auto') { var h = new Date().getHours(); t = (h >= 20 || h < 6) ? 'cozy-night' : 'cozy'; }
       document.documentElement.setAttribute('data-theme', t);
-      var tp = localStorage.getItem('bt_tone') || 'auto', hr = new Date().getHours();
+      var tp = P ? P.tone : (localStorage.getItem('bt_tone') || 'auto'), hr = new Date().getHours();
       if (tp === 'auto') tp = (hr >= 22 || hr < 6) ? 'deep' : 'blue';
       document.documentElement.setAttribute('data-tone', tp);
     } catch (e) {}

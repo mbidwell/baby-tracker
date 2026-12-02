@@ -59,7 +59,10 @@ const CONFIG = {
   SUPABASE_KEY: 'sb_publishable_vB51S9fZBm_Bm-WS2U5lWw_tZkyMywx' // publishable key, safe in the browser with RLS on
 };
 
-const sb = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY, {
+// Local preview (see index.html): sample data, no network, nothing saved.
+const PREVIEW = window.BT_PREVIEW || null;
+
+const sb = PREVIEW ? null : supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true }
 });
 
@@ -133,7 +136,11 @@ const S = {
   started: false
 };
 
-const ls = {
+const ls = PREVIEW ? (() => {
+  // Preview keeps storage in memory so it never touches this computer's saved data.
+  const m = { bt_theme: PREVIEW.theme, bt_tone: PREVIEW.tone };
+  return { get: (k, d) => (k in m ? m[k] : d), set: (k, v) => { m[k] = String(v); } };
+})() : {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 };
@@ -271,7 +278,7 @@ async function runOp(op) {
 const withTimeout = (p, ms) => Promise.race([p, new Promise((res) => setTimeout(() => res({ error: { code: 'TIMEOUT', message: 'timeout' } }), ms))]);
 
 async function flush() {
-  if (flushing || !S.user) return;
+  if (PREVIEW || flushing || !S.user) return;
   flushing = true;
   try {
     let q = qLoad();
@@ -291,6 +298,7 @@ async function flush() {
 }
 
 function enqueue(op) {
+  if (PREVIEW) return; // the in-memory change is all a preview needs
   op.ts = Date.now();
   const q = qLoad(); q.push(op); qSave(q);
   cacheSave();
@@ -376,6 +384,7 @@ function setSetting(key, value) {
 }
 
 async function loadAll() {
+  if (PREVIEW) return;
   try {
     const [ev, tk, st] = await Promise.all([
       sb.from('events').select('*').order('started_at', { ascending: false }).limit(3000),
@@ -777,6 +786,7 @@ function renderLogin() {
     '<div class="err" id="lerr" role="alert"></div><button class="btn primary big" type="submit">Sign in</button></form></div>';
   $('#loginform').addEventListener('submit', async (ev) => {
     ev.preventDefault();
+    if (PREVIEW) { $('#lerr').textContent = 'Preview: sign-in is off.'; return; }
     const btn = ev.target.querySelector('button');
     btn.disabled = true;
     const { error } = await sb.auth.signInWithPassword({ email: $('#le').value.trim(), password: $('#lp').value });
@@ -1270,7 +1280,7 @@ function settingsSheet() {
           return;
         }
         if (b.dataset.s === 'dbg-refresh') { $('#dbg', el).textContent = layoutReadout(); return; }
-        if (b.dataset.s === 'signout') { close(); await sb.auth.signOut(); return; }
+        if (b.dataset.s === 'signout') { close(); if (PREVIEW) toast('Preview: sign-out is off'); else await sb.auth.signOut(); return; }
         if (b.dataset.s === 'save') {
           setSetting('baby_name', $('#s-name', el).value.trim());
           const bd = dtVal(el, 'sb');
@@ -1383,7 +1393,56 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && S.user && S.started) { flush().then(() => loadAll().then(render)); }
 });
 
+/* ---------- Local preview: sample data (made up), no network ---------- */
+// Screens: home, timeline, tasks, trends, signin. Extras: sheet=<name>, asleep=1, tummy=1, empty=1.
+function previewData(q) {
+  const now = Date.now(), iso = (t) => new Date(t).toISOString();
+  const ev = [], tasks = [];
+  if (q.get('empty') !== '1') {
+    // A feed about every 3 hours for a week, newest 1h 50m ago, with a diaper after each and a nap after most.
+    for (let i = 0, t = now - 110 * MIN; t > now - 7 * DAY; i++, t -= 3 * HR + (((i * 37) % 40) - 20) * MIN) {
+      const by = i % 3 === 0 ? 'p' : 'me';
+      ev.push({ id: 'f' + i, type: 'feed', started_at: iso(t), amount_oz: 2 + ((i * 7) % 5) * 0.5, created_by: by, notes: i === 4 ? 'Spit-up' : null });
+      ev.push({ id: 'd' + i, type: 'diaper', started_at: iso(t + 20 * MIN), diaper_kind: ['wet', 'wet', 'dirty', 'wet', 'both'][i % 5], created_by: by });
+      if (i > 0 && i % 4 !== 3) ev.push({ id: 's' + i, type: 'sleep', started_at: iso(t + 35 * MIN), ended_at: iso(t + 145 * MIN), created_by: by });
+    }
+    for (let d = 0; d < 7; d++) ev.push({ id: 'v' + d, type: 'med', label: 'Vitamin D', started_at: iso(startOfDay(new Date(now - d * DAY)).getTime() + 9 * HR + 15 * MIN), created_by: 'me' });
+    ev.push({ id: 'm1', type: 'measure', weight_lb: 7.6, length_in: 20.25, started_at: iso(now - 3 * DAY), created_by: 'p' });
+    ev.push({ id: 'n1', type: 'note', label: 'Hiccups', notes: 'Short bout after the evening feed.', started_at: iso(now - DAY - 2 * HR), created_by: 'me' });
+    if (q.get('asleep') === '1') ev.push({ id: 'sOpen', type: 'sleep', started_at: iso(now - 75 * MIN), ended_at: null, created_by: 'me' });
+    if (q.get('tummy') === '1') ev.push({ id: 'tOpen', type: 'tummy', started_at: iso(now - 4 * MIN), ended_at: null, created_by: 'me' });
+    tasks.push({ id: 'k1', title: 'Weight check', due_at: iso(now - 2 * HR), recurrence: 'none' });
+    tasks.push({ id: 'k2', title: 'Vitamin D', due_at: iso(now + 25 * MIN), recurrence: 'daily', log_as: 'med' });
+    tasks.push({ id: 'k3', title: 'First pediatrician visit', due_at: iso(now + 3 * DAY), recurrence: 'none' });
+    tasks.push({ id: 'k4', title: 'Vitamin D', due_at: iso(now - DAY), completed_at: iso(now - DAY + 5 * MIN), recurrence: 'daily' });
+  }
+  return {
+    events: ev.filter((e) => new Date(e.started_at).getTime() <= now),
+    tasks,
+    settings: { baby_name: 'Robin', birth_datetime: iso(now - 9 * DAY), feed_interval_target_hours: '3', 'name:me': 'Sam', 'name:p': 'Riley' }
+  };
+}
+function previewBoot() {
+  const P = PREVIEW, q = P.q;
+  applyTheme();
+  if (P.screen === 'signin') { render(); return; }
+  S.user = { id: 'me', email: 'sam@example.com' };
+  Object.assign(S, previewData(q), { started: true, rt: 'SUBSCRIBED' });
+  sortEvents();
+  if (['home', 'timeline', 'tasks', 'trends'].includes(P.screen)) S.tab = P.screen;
+  render();
+  const feed = latest('feed'), task = S.tasks.find((t) => !t.completed_at);
+  const SHEETS = {
+    feed: feedSheet, diaper: diaperSheet, more: moreSheet, med: medSheet, measure: measureSheet, note: noteSheet,
+    pastsleep: pastSleepSheet, settings: settingsSheet, look: lookSheet, name: () => nameSheet(),
+    edit: () => feed && editSheet(feed.id), task: () => taskSheet(), taskedit: () => task && taskSheet(null, task),
+    taskdetail: () => task && taskDetailSheet(task.id), calendar: () => task && calendarSheet(task.id)
+  };
+  if (SHEETS[P.sheet]) SHEETS[P.sheet]();
+}
+
 (async function boot() {
+  if (PREVIEW) { previewBoot(); return; }
   applyTheme();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   const { data } = await sb.auth.getSession();
