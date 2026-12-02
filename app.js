@@ -69,11 +69,11 @@ const sb = PREVIEW ? null : supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SU
 /* ============================================================
    Helpers
    ============================================================ */
-const MIN = 60000, HR = 3600000, DAY = 86400000;
+// Pure logic lives in logic.js (tested in tests/logic.test.mjs).
+const { MIN, HR, DAY, pad2, fmtDur, fmtHM, fmtCountdown, fmtOver, recurLabel, icsStamp, rruleFor, icsEsc } = BTL;
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
-const pad2 = (n) => String(n).padStart(2, '0');
 const startOfDay = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
 const dayKey = (d) => { d = new Date(d); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); };
 const dateVal = (d) => dayKey(d);
@@ -84,27 +84,6 @@ const fmtShort = (d) => new Date(d).toLocaleDateString([], { month: 'short', day
 const fmtDateTime = (d) => fmtShort(d) + ', ' + fmtTime(d);
 const fmtOz = (n) => (Math.round(n * 10) / 10).toString();
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
-
-// "2h 14m" style, minutes padded (live timers)
-function fmtDur(ms) {
-  ms = Math.max(0, ms);
-  const m = Math.floor(ms / MIN), h = Math.floor(m / 60), r = m % 60;
-  if (h > 0) return h + 'h ' + pad2(r) + 'm';
-  return m + 'm';
-}
-// "16m", "1h 20m", "2h" (totals, charts, summaries)
-function fmtHM(ms) {
-  const m = Math.round(Math.max(0, ms) / MIN), h = Math.floor(m / 60), r = m % 60;
-  if (h === 0) return m + 'm';
-  return r === 0 ? h + 'h' : h + 'h ' + r + 'm';
-}
-function fmtCountdown(ms) {
-  const a = Math.abs(ms);
-  let t;
-  if (a >= 48 * HR) t = Math.floor(a / DAY) + 'd ' + Math.floor((a % DAY) / HR) + 'h';
-  else t = fmtDur(a);
-  return ms >= 0 ? 'in ' + t : t + ' overdue';
-}
 
 /* date + time fields. Two separate inputs avoid the native datetime-local pill that overflows on iOS. */
 function dtHtml(id, d) {
@@ -445,36 +424,9 @@ function subscribe() {
 /* ============================================================
    Derived numbers
    ============================================================ */
-function feedGapMs() {
-  const f = S.events.filter((e) => e.type === 'feed').slice(0, 8);
-  if (f.length >= 2) {
-    let sum = 0;
-    for (let i = 0; i < f.length - 1; i++) sum += new Date(f[i].started_at) - new Date(f[i + 1].started_at);
-    // Recent pattern only, kept in a sane newborn range so one long overnight gap can't blow up the gauge.
-    return Math.min(4 * HR, Math.max(2 * HR, sum / (f.length - 1)));
-  }
-  return (parseFloat(S.settings.feed_interval_target_hours) || 3) * HR;
-}
-
-function overlap(e, from, to) {
-  const s = new Date(e.started_at).getTime();
-  const en = e.ended_at ? new Date(e.ended_at).getTime() : Date.now();
-  return Math.max(0, Math.min(en, to) - Math.max(s, from));
-}
-
-function dayStats(dayStart) {
-  const from = dayStart.getTime(), to = from + DAY;
-  const evs = S.events.filter((e) => { const t = new Date(e.started_at).getTime(); return t >= from && t < to; });
-  const feeds = evs.filter((e) => e.type === 'feed');
-  const diapers = evs.filter((e) => e.type === 'diaper');
-  return {
-    feeds: feeds.length,
-    oz: feeds.reduce((a, e) => a + (+e.amount_oz || 0), 0),
-    wet: diapers.filter((e) => e.diaper_kind === 'wet' || e.diaper_kind === 'both').length,
-    dirty: diapers.filter((e) => e.diaper_kind === 'dirty' || e.diaper_kind === 'both').length,
-    sleepMs: S.events.filter((e) => e.type === 'sleep').reduce((a, e) => a + overlap(e, from, to), 0)
-  };
-}
+const feedGapMs = () => BTL.feedGapMs(S.events, S.settings.feed_interval_target_hours);
+const overlap = (e, from, to) => BTL.overlap(e, from, to, Date.now());
+const dayStats = (dayStart) => BTL.dayStats(S.events, dayStart.getTime(), Date.now());
 
 /* ============================================================
    Rendering
@@ -580,12 +532,6 @@ function homeHtml() {
 }
 
 /* ---------- Next up (Home) ---------- */
-function fmtOver(ms) {
-  const m = Math.max(1, Math.floor(ms / MIN));
-  if (m >= 2880) return Math.floor(m / 1440) + 'd';
-  const h = Math.floor(m / 60), r = m % 60;
-  return h > 0 ? h + 'h ' + pad2(r) + 'm' : m + 'm';
-}
 function nextUpHtml(now) {
   const up = S.tasks.filter((x) => !x.completed_at).sort((a, b) => new Date(a.due_at) - new Date(b.due_at)).slice(0, 2);
   if (!up.length) return '';
@@ -637,12 +583,6 @@ function timelineHtml() {
 }
 
 /* ---------- Tasks ---------- */
-function recurLabel(t) {
-  if (t.recurrence === 'daily') return 'Daily';
-  if (t.recurrence === 'weekly') return 'Weekly';
-  if (t.recurrence === 'every_n_hours') return 'Every ' + (t.interval_hours || '?') + ' h';
-  return '';
-}
 const TASK_PRESETS = [
   { label: 'Vitamin D, daily', title: 'Vitamin D', rec: 'daily', med: true },
   { label: 'Weight check', title: 'Weight check' },
@@ -668,14 +608,7 @@ function tasksHtml() {
   return html;
 }
 
-function nextDue(t) {
-  if (t.recurrence === 'none') return null;
-  const step = t.recurrence === 'daily' ? DAY : t.recurrence === 'weekly' ? 7 * DAY : (t.interval_hours || 4) * HR;
-  let d = new Date(t.due_at).getTime() + step;
-  const now = Date.now();
-  while (d <= now) d += step;
-  return new Date(d);
-}
+const nextDue = (t) => BTL.nextDue(t, Date.now());
 function completeTask(id) {
   const t = S.tasks.find((x) => x.id === id);
   if (!t || t.completed_at) return;
@@ -1151,15 +1084,6 @@ function taskDetailSheet(id) {
       });
     });
 }
-
-const icsStamp = (d) => new Date(d).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-function rruleFor(t) {
-  if (t.recurrence === 'daily') return 'FREQ=DAILY';
-  if (t.recurrence === 'weekly') return 'FREQ=WEEKLY';
-  if (t.recurrence === 'every_n_hours') return 'FREQ=HOURLY;INTERVAL=' + (t.interval_hours || 4);
-  return '';
-}
-const icsEsc = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
 
 function calendarSheet(id) {
   const t = S.tasks.find((x) => x.id === id);

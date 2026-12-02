@@ -1,8 +1,9 @@
-const VERSION = 'bt-v11';
+const VERSION = 'bt-v12';
 const SHELL = [
   './',
   './index.html',
   './styles.css',
+  './logic.js',
   './app.js',
   './manifest.webmanifest',
   './icons/icon-192.png',
