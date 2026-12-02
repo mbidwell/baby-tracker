@@ -50,6 +50,8 @@ const SHEETS = ['feed', 'diaper', 'more', 'med', 'measure', 'note', 'pastsleep',
 const CASES = [
   ...SCREENS,
   ...SHEETS.map((s) => [`sheet:${s}`, `preview=home&sheet=${s}`]),
+  // Keyboard up (336px, an iPhone keyboard): sheets with typing must end above it.
+  ...['feed', 'note', 'measure', 'task', 'name'].map((s) => [`kb:${s}`, `preview=home&sheet=${s}&kb=336`]),
 ].filter(([n]) => !ONLY.length || ONLY.some((o) => n.includes(o)));
 
 /* ---------- a tiny CDP client (no dependencies) ---------- */

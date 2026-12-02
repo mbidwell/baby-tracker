@@ -62,6 +62,30 @@ const CONFIG = {
 // Local preview (see index.html): sample data, no network, nothing saved.
 const PREVIEW = window.BT_PREVIEW || null;
 
+/* Keyboard-aware sheets: while the on-screen keyboard is up, a sheet ends just above it and the focused field
+   stays in view. --kb is how much of the page the keyboard covers (0 when it is down). Preview: &kb=<px> fakes it. */
+(function () {
+  const vv = window.visualViewport, root = document.documentElement;
+  const set = (px, top) => {
+    root.style.setProperty('--kb', px + 'px');
+    root.style.setProperty('--vvtop', top + 'px');
+    if (px) root.setAttribute('data-kb', '1'); else root.removeAttribute('data-kb');
+  };
+  const fake = PREVIEW ? +PREVIEW.q.get('kb') || 0 : 0;
+  if (fake) { set(fake, 0); return; }
+  if (!vv) return;
+  const kb = () => {
+    const hidden = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+    const was = root.hasAttribute('data-kb');
+    set(hidden > 80 ? hidden : 0, Math.max(0, Math.round(vv.offsetTop))); // ignore small changes (toolbars)
+    const f = document.activeElement;
+    if (!was && root.hasAttribute('data-kb') && f && f.closest && f.closest('.sheet')) setTimeout(() => f.scrollIntoView({ block: 'nearest' }), 50);
+  };
+  vv.addEventListener('resize', kb);
+  vv.addEventListener('scroll', kb);
+  kb();
+})();
+
 const sb = PREVIEW ? null : supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true }
 });
