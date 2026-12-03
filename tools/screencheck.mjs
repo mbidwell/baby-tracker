@@ -134,6 +134,24 @@ const PROBE = `(() => {
   return out;
 })()`;
 
+// Reduced-motion pass: with the phone set to reduce motion, nothing should move. Triggers the app's short
+// effects (theme cross-fade, check pop) and reports any element that still has a transition or animation.
+const RM_CASES = [['home', 'preview=home'], ['sheet:feed', 'preview=home&sheet=feed'], ['kb:note', 'preview=home&sheet=note&kb=336'], ['undo', 'preview=timeline&undo=1']];
+const RM_PROBE = `(() => {
+  document.documentElement.classList.add('tx');
+  document.querySelectorAll('.checkbtn').forEach((b) => b.classList.add('pop'));
+  const out = [];
+  const ms = (v) => v.split(',').map((s) => s.trim().endsWith('ms') ? parseFloat(s) : parseFloat(s) * 1000);
+  const name = (el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\\s+/).join('.') : '');
+  for (const el of document.querySelectorAll('*')) for (const p of ['', '::before', '::after']) {
+    const cs = getComputedStyle(el, p || null);
+    if (p && cs.content === 'none') continue;
+    if (ms(cs.transitionDuration).some((d) => d > 0)) out.push(name(el) + p + ' | transition ' + cs.transitionProperty);
+    if (cs.animationName !== 'none' && ms(cs.animationDuration).some((d) => d > 0)) out.push(name(el) + p + ' | animation ' + cs.animationName);
+  }
+  return out;
+})()`;
+
 /* ---------- run ---------- */
 const profile = mkdtempSync(join(tmpdir(), 'bt-check-'));
 const chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', '--hide-scrollbars', `--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`, '--no-first-run', 'about:blank'], { stdio: 'ignore' });
@@ -197,6 +215,18 @@ for (const [tn, tq] of THEMES) {
     process.stdout.write(`\r${n}/${THEMES.length * CASES.length}`);
   }
 }
+const moving = new Map();
+await c.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+for (const [tn, tq] of THEMES) for (const [cn, cq] of RM_CASES) {
+  if (ONLY.length && !ONLY.some((o) => cn.includes(o))) continue;
+  const loaded = new Promise((res) => c.on((m) => m.method === 'Page.loadEventFired' && res()));
+  await c.send('Page.navigate', { url: `${BASE}?${cq}&${tq}` });
+  await Promise.race([loaded, sleep(5000)]);
+  await sleep(600);
+  const { result } = await c.send('Runtime.evaluate', { expression: RM_PROBE, returnByValue: true });
+  for (const k of result.value || []) { if (!moving.has(k)) moving.set(k, new Set()); moving.get(k).add(`${tn} ${cn}`); }
+}
+await c.send('Emulation.setEmulatedMedia', { features: [] });
 c.close();
 process.stdout.write('\n');
 
@@ -205,6 +235,7 @@ list('Script errors', fails.error);
 list('Blank screens', fails.blank);
 list(`Tap targets under ${MIN_TAP}px`, [...small.entries()].map(([k, s]) => `${s.w}x${s.h}  ${k}  (${[...s.where].slice(0, 4).join(', ')}${s.where.size > 4 ? ` +${s.where.size - 4}` : ''})`));
 list(`Animations over ${MAX_ANIM}ms`, [...anim.entries()].map(([k, a]) => `${a.ms}ms  ${k}  (${[...a.where].slice(0, 4).join(', ')}${a.where.size > 4 ? ` +${a.where.size - 4}` : ''})`));
-const bad = fails.error.length + fails.blank.length + small.size + anim.size;
+list('Still moving with reduced motion on', [...moving.entries()].map(([k, w]) => `${k}  (${[...w].slice(0, 3).join(', ')}${w.size > 3 ? ` +${w.size - 3}` : ''})`));
+const bad = fails.error.length + fails.blank.length + small.size + anim.size + moving.size;
 console.log(bad ? `\nFAIL: ${bad} problem(s).` : '\nPASS: every screen and sheet, all four themes.');
 process.exit(bad ? 1 : 0);

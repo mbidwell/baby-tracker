@@ -1,4 +1,4 @@
-const VERSION = 'bt-v15';
+const VERSION = 'bt-v16';
 const SHELL = [
   './',
   './index.html',
