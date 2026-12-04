@@ -1368,6 +1368,20 @@ setInterval(() => { if (S.user && qLoad().length) flush(); updateSyncUI(); }, 50
 
 window.addEventListener('online', () => { flush().then(() => S.user && loadAll().then(render)); updateSyncUI(); });
 window.addEventListener('offline', updateSyncUI);
+// Ripple: a soft wash from the tap point on every button. Off with reduced motion.
+document.addEventListener('pointerdown', (e) => {
+  const b = e.target.closest('button, [role="button"]');
+  if (!b || b.disabled || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const r = b.getBoundingClientRect(), size = Math.max(r.width, r.height) * 2.2;
+  const dot = document.createElement('span');
+  dot.className = 'rip';
+  dot.style.cssText = 'width:' + size + 'px;height:' + size + 'px;left:' + (e.clientX - r.left - size / 2) + 'px;top:' + (e.clientY - r.top - size / 2) + 'px';
+  if (getComputedStyle(b).position === 'static') b.classList.add('rp-rel');
+  b.classList.add('rp');
+  b.appendChild(dot);
+  setTimeout(() => dot.remove(), 350);
+}, { passive: true });
+
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') commitDelete(); // don't leave a delete waiting while the app is closed
   if (document.visibilityState === 'visible') applyTheme();
