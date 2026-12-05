@@ -351,6 +351,7 @@ function addEvent(row) {
   row = Object.assign({ id: uid(), started_at: new Date().toISOString(), created_by_name: displayName() }, row);
   S.events.push(row); sortEvents();
   enqueue({ op: 'insert', table: 'events', row });
+  popType = row.type;
   render();
   return row;
 }
@@ -359,6 +360,7 @@ function patchEvent(id, patch) {
   if (!e) return;
   Object.assign(e, patch); sortEvents();
   enqueue({ op: 'update', table: 'events', id, patch });
+  popType = e.type;
   render();
 }
 /* Delete with undo: the entry leaves the screen at once, but the delete is only sent after the undo window
@@ -520,7 +522,14 @@ function render() {
   const main = $('#main');
   if (main) main.scrollTop = scroll;
   updateSyncUI();
+  // Quiet pop on the card (Home) or newest row (Timeline) for what was just logged.
+  if (popType) {
+    const t = popType; popType = null;
+    const el = S.tab === 'home' ? $('.status.' + t, app) : S.tab === 'timeline' ? $('.rows .row', app) : null;
+    if (el && !stillMotion()) el.classList.add('jelly');
+  }
 }
+let popType = null;
 
 function homeHtml() {
   const now = Date.now();
@@ -792,7 +801,7 @@ function renderLogin() {
    Sheets
    ============================================================ */
 function openSheet(title, html, wire) {
-  closeSheet();
+  closeSheet(true);
   const root = $('#sheet-root');
   root.innerHTML = '<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(title) + '"><div class="grab"><i></i></div><div class="head"><h2>' + esc(title) + '</h2><button class="iconbtn" data-sheet="close" aria-label="Close">' + ic('close') + '</button></div><div class="stack">' + html + '</div></div></div>';
   const el = $('.sheet', root);
@@ -802,7 +811,17 @@ function openSheet(title, html, wire) {
   if (wire) wire(el, closeSheet);
   return el;
 }
-function closeSheet() { $('#sheet-root').innerHTML = ''; }
+/* Close slides the sheet down (quicker than it came in) and fades the scrim. instant: no animation. */
+const stillMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+function closeSheet(instant) {
+  const root = $('#sheet-root'), scrim = $('#scrim', root);
+  if (!scrim) { root.innerHTML = ''; return; }
+  if (instant === true || stillMotion()) { root.innerHTML = ''; return; }
+  if (scrim.classList.contains('closing')) return;
+  scrim.classList.add('closing');
+  setTimeout(() => { if (scrim.parentNode === root) root.innerHTML = ''; }, 180);
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#scrim')) closeSheet(); });
 
 /* Drag the handle or title down to dismiss. */
 function makeDismissable(sheet) {
@@ -824,8 +843,8 @@ function makeDismissable(sheet) {
       const v = dy / Math.max(1, Date.now() - t0);
       y0 = null;
       sheet.classList.remove('dragging');
-      if (dy > 110 || (dy > 40 && v > 0.6)) closeSheet();
-      else sheet.style.transform = '';
+      if (dy > 110 || (dy > 40 && v > 0.6)) closeSheet(); // slides on from where the finger left it
+      else { sheet.classList.add('back'); sheet.style.transform = ''; setTimeout(() => sheet.classList.remove('back'), 220); }
     };
     g.addEventListener('pointerup', end);
     g.addEventListener('pointercancel', end);
@@ -1353,7 +1372,7 @@ function stop() {
   if (S.channel) { sb.removeChannel(S.channel); S.channel = null; }
   S.events = []; S.tasks = []; S.settings = {};
   ls.set('bt_cache', 'null');
-  closeSheet(); render();
+  closeSheet(true); render();
 }
 
 setInterval(() => {
