@@ -509,6 +509,7 @@ const dayStats = (dayStart) => BTL.dayStats(S.events, dayStart.getTime(), Date.n
 /* ============================================================
    Rendering
    ============================================================ */
+const eyebrowDate = () => new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 function render() {
   if (!S.user) { renderLogin(); return; }
   const app = $('#app');
@@ -524,11 +525,11 @@ function render() {
   else body = trendsHtml();
 
   app.innerHTML =
-    '<header class="top"><h1>' + esc(babyName()) + (dol ? '<small>day ' + dol + '</small>' : '') + '</h1>' +
-    '<div style="display:flex;align-items:center;gap:6px"><span class="pill sync" id="sync-pill" role="status"><i></i><b></b></span>' +
-    '<button class="iconbtn" data-act="settings" aria-label="Settings">' + ic('gear') + '</button></div></header>' +
-    '<button class="syncbar" id="sync-bar" data-act="sync-retry" hidden></button>' +
-    '<main id="main">' + body + '</main>' +
+    '<header class="top' + (scroll > 4 ? ' scrolled' : '') + '"><div class="row1"><p class="eyebrow">' + esc(eyebrowDate() + (dol ? ' · Day ' + dol : '')) + '</p>' +
+    '<div class="right"><span class="pill sync" id="sync-pill" role="status"><i></i><b></b></span>' +
+    '<button class="iconbtn" data-act="settings" aria-label="Settings">' + ic('gear') + '</button></div></div>' +
+    '<h1>' + esc(babyName()) + '</h1></header>' +
+    '<main id="main"><button class="syncbar" id="sync-bar" data-act="sync-retry" hidden></button>' + body + '</main>' +
     '<div class="bottombar"><div class="quick">' +
     '<button class="btn primary" data-act="feed">' + ic('feed') + 'Feed</button>' +
     '<button class="btn" data-act="diaper">' + ic('diaper') + 'Diaper</button>' +
@@ -537,7 +538,12 @@ function render() {
     '<nav class="tabs" aria-label="Sections">' +
     tabs.map((t) => '<button data-act="tab" data-tab="' + t[0] + '"' + (S.tab === t[0] ? ' aria-current="page"' : '') + '>' + ic(t[2]) + t[1] + '</button>').join('') + '</nav></div>';
   const main = $('#main');
-  if (main) main.scrollTop = scroll;
+  if (main) {
+    main.scrollTop = scroll;
+    // The header is frosted glass over the list; a hairline shows once something is underneath it.
+    const hd = $('header.top', app);
+    main.addEventListener('scroll', () => hd.classList.toggle('scrolled', main.scrollTop > 4), { passive: true });
+  }
   updateSyncUI();
   // Quiet pop on the card (Home) or newest row (Timeline) for what was just logged.
   if (popType) {
