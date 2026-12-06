@@ -826,11 +826,16 @@ function openSheet(title, html, wire) {
   $('#scrim').addEventListener('click', (e) => { if (e.target.id === 'scrim') closeSheet(); });
   el.addEventListener('click', (e) => { if (e.target.closest('[data-sheet="close"]')) closeSheet(); });
   makeDismissable(el);
+  // Once a save is taken or the sheet is closing, further taps do nothing, so a double tap can't save twice.
+  el.addEventListener('click', (e) => {
+    if (el.dataset.saved || el.closest('.closing')) { e.stopImmediatePropagation(); e.preventDefault(); }
+  }, true);
   // Save buttons: the pill shrinks into a check, then the sheet closes. Saves are written locally first,
   // so there is no network wait to show a spinner for.
   let tapped = null;
   el.addEventListener('click', (e) => { tapped = e.target.closest('.btn.big:not(.danger), .kinds .btn'); }, true);
   const done = () => {
+    el.dataset.saved = '1';
     const b = tapped; tapped = null;
     if (!b || !b.isConnected || stillMotion()) { closeSheet(); return; }
     b.classList.add('ok');
@@ -1364,12 +1369,18 @@ const actions = {
   }
 };
 
+let lastAct = { key: '', at: 0 };
 document.addEventListener('click', (e) => {
   if (e.target.closest('#sheet-root')) return;
   const t = e.target.closest('[data-act]');
   if (!t || t.disabled) return;
   const fn = actions[t.dataset.act];
-  if (fn) fn(t, e);
+  if (!fn) return;
+  // A second tap on the same button within 600ms is a double tap, not a second entry.
+  const key = t.dataset.act + '|' + (t.dataset.id || ''), now = Date.now();
+  if (key === lastAct.key && now - lastAct.at < 600) return;
+  lastAct = { key, at: now };
+  fn(t, e);
 });
 document.addEventListener('keydown', (e) => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('nrow')) { e.preventDefault(); e.target.click(); }
