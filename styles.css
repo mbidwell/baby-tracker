@@ -113,7 +113,9 @@ header.top h1 { font-size: 30px; line-height: 1.1; margin-top: 2px; }
 .syncbar[data-kind="failed"] { color: var(--alert-text); border-color: var(--alert); }
 main#main { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: calc(var(--hd-h) + env(safe-area-inset-top) + 6px) 16px 16px; scroll-padding-top: calc(var(--hd-h) + env(safe-area-inset-top)); display: flex; flex-direction: column; gap: var(--gap); }
 main#main > * { flex-shrink: 0; }
-.bottombar { flex: none; background: var(--bg); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+/* Bottom: quick actions, then a floating pill dock. The list fades out above it instead of a hard line. */
+.bottombar { flex: none; position: relative; z-index: 2; background: var(--bg); padding: 0 0 max(8px, env(safe-area-inset-bottom)); }
+.bottombar::before { content: ""; position: absolute; left: 0; right: 0; top: -18px; height: 18px; background: linear-gradient(to bottom, transparent, var(--bg)); pointer-events: none; }
 
 /* ---------- Buttons ---------- */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; min-width: 56px; padding: 0 20px; border-radius: var(--r-btn); border: var(--border); background: var(--surface-2); color: var(--text); font-weight: 600; }
@@ -223,11 +225,12 @@ button:not(.row):active, [role="button"]:not(.nrow):active { transform: translat
 .quick .btn.primary { box-shadow: none; }
 .quick .btn.asleep { background: var(--surface); color: var(--muted); }
 .quick .btn.asleep .ic { color: var(--accent-2); opacity: .7; }
-nav.tabs { overflow: hidden; display: grid; grid-template-columns: repeat(4, 1fr); padding: 0 8px; border-top: 1px solid var(--line); }
-nav.tabs button { min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 0; background: transparent; color: var(--muted); font-size: 13px; font-weight: 600; border-radius: var(--r-btn); position: relative; }
+nav.tabs { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; height: 60px; box-sizing: border-box; margin: 8px 12px 0; padding: 5px; border-radius: 24px; background: var(--surface); border: var(--border); box-shadow: var(--shadow); }
+nav.tabs .ind { position: absolute; top: 5px; bottom: 5px; left: 5px; width: calc((100% - 22px) / 4); border-radius: 19px; background: color-mix(in srgb, var(--accent) 20%, transparent); transform: translateX(calc(var(--i) * (100% + 4px))); pointer-events: none; }
+nav.tabs.slide .ind { transition: transform .28s cubic-bezier(.3, 1.25, .5, 1); }
+nav.tabs button { position: relative; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 0; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; border-radius: 19px; }
 nav.tabs button[aria-current="page"] { color: var(--text); }
 nav.tabs button[aria-current="page"] .ic { color: var(--accent); }
-nav.tabs button[aria-current="page"]::after { content: ''; position: absolute; bottom: 3px; left: 50%; width: 24px; height: 3px; margin-left: -12px; background: var(--accent); border-radius: 12px; }
 
 /* ---------- Sheets ---------- */
 .scrim { position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: var(--scrim); z-index: 20; display: flex; align-items: flex-end; justify-content: center; }
@@ -353,7 +356,7 @@ pre.summary { white-space: pre-wrap; font-family: var(--font-body); font-size: 1
 
 /* iOS standalone with a short layout viewport (see fixViewport in app.js). Measured on the phone: nothing paints below
    innerHeight, so the shell stays inside it and the home-indicator padding (which would land in the unpainted strip) is dropped. */
-html[data-vfix] .bottombar { padding-bottom: 0; }
+html[data-vfix] .bottombar { padding-bottom: 8px; }
 html[data-vfix] .sheet { box-shadow: 0 80px 0 var(--bg); }
 
 /* Cozy: gauge on the butter feed card */

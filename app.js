@@ -510,6 +510,7 @@ const dayStats = (dayStart) => BTL.dayStats(S.events, dayStart.getTime(), Date.n
    Rendering
    ============================================================ */
 const eyebrowDate = () => new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+let lastTabIdx = -1;
 function render() {
   if (!S.user) { renderLogin(); return; }
   const app = $('#app');
@@ -518,6 +519,7 @@ function render() {
   const dol = dayOfLife();
   const tabs = [['home', 'Home', 'home'], ['timeline', 'Timeline', 'timeline'], ['tasks', 'Tasks', 'tasks'], ['trends', 'Trends', 'trends']];
   const sleeping = !!openOf('sleep');
+  const tabIdx = Math.max(0, tabs.findIndex((t) => t[0] === S.tab));
   let body = '';
   if (S.tab === 'home') body = homeHtml();
   else if (S.tab === 'timeline') body = timelineHtml();
@@ -535,9 +537,18 @@ function render() {
     '<button class="btn" data-act="diaper">' + ic('diaper') + 'Diaper</button>' +
     '<button class="btn' + (sleeping ? ' asleep' : '') + '" data-act="sleep-toggle">' + ic('sleep') + (sleeping ? 'Wake' : 'Sleep') + '</button>' +
     '<button class="btn" data-act="more">' + ic('more') + 'More</button></div>' +
-    '<nav class="tabs" aria-label="Sections">' +
+    '<nav class="tabs" aria-label="Sections" style="--i:' + tabIdx + '"><i class="ind" aria-hidden="true"></i>' +
     tabs.map((t) => '<button data-act="tab" data-tab="' + t[0] + '"' + (S.tab === t[0] ? ' aria-current="page"' : '') + '>' + ic(t[2]) + t[1] + '</button>').join('') + '</nav></div>';
   const main = $('#main');
+  // The highlight pill slides from the last tab to the new one.
+  if (lastTabIdx !== tabIdx && lastTabIdx >= 0 && !stillMotion()) {
+    const nav = $('nav.tabs', app);
+    nav.style.setProperty('--i', lastTabIdx);
+    nav.offsetWidth; // apply the start position before moving
+    nav.classList.add('slide');
+    nav.style.setProperty('--i', tabIdx);
+  }
+  lastTabIdx = tabIdx;
   if (main) {
     main.scrollTop = scroll;
     // The header is frosted glass over the list; a hairline shows once something is underneath it.
