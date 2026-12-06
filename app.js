@@ -249,6 +249,8 @@ const MOON = '<svg class="sleep-art" viewBox="0 0 48 48" aria-hidden="true"><pat
    ============================================================ */
 let toastTimer;
 function toast(msg) {
+  // A Save is showing its check: wait until the sheet has closed so the message doesn't sit on top of it.
+  if ($('#sheet-root .btn.ok')) { setTimeout(() => toast(msg), 320); return; }
   const t = $('#toast');
   t.textContent = msg;
   t.classList.add('show');
@@ -526,7 +528,8 @@ function render() {
   if (popType) {
     const t = popType; popType = null;
     const el = S.tab === 'home' ? $('.status.' + t, app) : S.tab === 'timeline' ? $('.rows .row', app) : null;
-    if (el && !stillMotion()) el.classList.add('jelly');
+    // If a sheet is still on screen, wait for it to finish closing so the pop is seen.
+    if (el && !stillMotion()) setTimeout(() => el.classList.add('jelly'), $('#scrim') ? 480 : 0);
   }
 }
 let popType = null;
@@ -808,7 +811,17 @@ function openSheet(title, html, wire) {
   $('#scrim').addEventListener('click', (e) => { if (e.target.id === 'scrim') closeSheet(); });
   el.addEventListener('click', (e) => { if (e.target.closest('[data-sheet="close"]')) closeSheet(); });
   makeDismissable(el);
-  if (wire) wire(el, closeSheet);
+  // Save buttons: the pill shrinks into a check, then the sheet closes. Saves are written locally first,
+  // so there is no network wait to show a spinner for.
+  let tapped = null;
+  el.addEventListener('click', (e) => { tapped = e.target.closest('.btn.big:not(.danger), .kinds .btn'); }, true);
+  const done = () => {
+    const b = tapped; tapped = null;
+    if (!b || !b.isConnected || stillMotion()) { closeSheet(); return; }
+    b.classList.add('ok');
+    setTimeout(closeSheet, 300);
+  };
+  if (wire) wire(el, done);
   return el;
 }
 /* Close slides the sheet down (quicker than it came in) and fades the scrim. instant: no animation. */
@@ -1014,6 +1027,9 @@ function noteSheet() {
     '<button class="btn primary big" data-s="save">Save note</button>',
     (el, close) => {
       wireTime(el, ctx);
+      // Save glows once there is something to save.
+      const ready = () => $('[data-s="save"]', el).classList.toggle('ready', !!($('#note', el).value.trim() || $('#label', el).value.trim()));
+      el.addEventListener('input', ready);
       el.addEventListener('click', (e) => {
         if (!e.target.closest('[data-s="save"]')) return;
         const notes = $('#note', el).value.trim();

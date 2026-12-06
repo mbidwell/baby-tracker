@@ -113,6 +113,17 @@ button:not(.row):active, [role="button"]:not(.nrow):active { transform: translat
 .rp-rel { position: relative; }
 .rip { position: absolute; border-radius: 50%; pointer-events: none; background: currentColor; opacity: .18; transform: scale(0); animation: rip .3s var(--ease-out) forwards; z-index: -1; }
 @keyframes rip { to { transform: scale(1); opacity: 0; } }
+/* Save: the pill shrinks to a circle and becomes a check, then the sheet closes. */
+.btn.big, .kinds .btn { transition: transform .16s var(--ease-out), width .26s var(--ease-out), margin .26s var(--ease-out), border-radius .26s, background-color .2s, box-shadow .2s; }
+.btn.big.ok { width: 56px; min-width: 56px; padding: 0; margin-left: calc(50% - 28px); border-radius: 28px; color: transparent; pointer-events: none; position: relative; }
+.btn.ok .ic { opacity: 0; }
+.kinds .btn.ok { width: auto; margin-left: 0; padding: 0; color: transparent; pointer-events: none; position: relative; }
+.btn.ok::after { content: ''; position: absolute; left: 50%; top: 50%; width: 10px; height: 20px; margin: -13px 0 0 -5px; border: solid var(--accent); border-width: 0 3px 3px 0; transform: rotate(45deg); animation: okpop .26s cubic-bezier(.3, .7, .4, 1.5) both; }
+.btn.primary.ok::after { border-color: var(--on-accent); }
+@keyframes okpop { from { transform: rotate(45deg) scale(.4); opacity: 0; } }
+/* Glow: soft rings breathe around a Save that has something to save. */
+.btn.primary.ready { animation: glow 1.8s ease-in-out infinite; }
+@keyframes glow { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); } 50% { box-shadow: 0 0 0 9px color-mix(in srgb, var(--accent) 0%, transparent); } }
 .btn[disabled] { opacity: .45; cursor: default; }
 .iconbtn { display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 999px; background: transparent; border: 0; color: var(--text); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -287,6 +298,8 @@ pre.summary { white-space: pre-wrap; font-family: var(--font-body); font-size: 1
   button:not(.row):active, [role="button"]:not(.nrow):active { transform: none; }
   button, [role="button"] { transition: none; }
   .rip { animation: none; display: none; }
+  .btn.big, .btn.ok, .kinds .btn { transition: none; }
+  .btn.ok::after, .btn.primary.ready { animation: none; }
 }
 
 /* Temporary layout readout (round 3 diagnosis). Remove after the numbers are in. */
