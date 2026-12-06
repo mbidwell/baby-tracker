@@ -46,6 +46,9 @@ const SCREENS = [
   ['tasks-empty', 'preview=tasks&empty=1'],
   ['trends', 'preview=trends'],
   ['undo', 'preview=timeline&undo=1'],
+  ['sync-offline', 'preview=home&sync=offline&waiting=2'],
+  ['sync-failed', 'preview=home&sync=failed'],
+  ['sync-busy', 'preview=home&sync=busy'],
 ];
 const SHEETS = ['feed', 'diaper', 'more', 'med', 'measure', 'note', 'pastsleep', 'edit', 'task', 'taskedit', 'taskdetail', 'calendar', 'settings', 'look', 'name'];
 const CASES = [

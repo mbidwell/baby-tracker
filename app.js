@@ -136,7 +136,10 @@ const S = {
   channel: null,
   rt: 'idle',
   rtSince: Date.now(),
-  started: false
+  started: false,
+  syncedAt: 0,
+  loadFailed: false,
+  retrying: false
 };
 
 const ls = PREVIEW ? (() => {
@@ -285,6 +288,7 @@ const withTimeout = (p, ms) => Promise.race([p, new Promise((res) => setTimeout(
 async function flush() {
   if (PREVIEW || flushing || !S.user) return;
   flushing = true;
+  const had = qLoad().length;
   try {
     let q = qLoad();
     while (q.length) {
@@ -298,6 +302,7 @@ async function flush() {
     }
   } finally {
     flushing = false;
+    if (had && !qLoad().length) { markSynced(); justSynced = true; }
     updateSyncUI();
   }
 }
@@ -319,34 +324,39 @@ function cacheSave() {
   }, 300);
 }
 
-/* Sync badge. Hidden when healthy. Shows only for a real offline state, a stuck queue,
-   or a realtime connection that has been down a while. "Synced" flashes 2s after a stuck queue clears. */
-let pillWasShown = false, syncedTimer = null, syncedUntil = 0;
+/* Sync status, always honest. The header pill is short (Synced, Saving, Offline, Not updated).
+   When something is wrong, a slim bar under the header says what, and how old the data on screen is.
+   "as of" = the last time this phone knew it had everything: a full load, a drained queue, or live updates. */
+let justSynced = false;
+const markSynced = () => { S.syncedAt = Date.now(); ls.set('bt_synced_at', String(S.syncedAt)); };
 function syncState() {
-  const q = qLoad();
-  const online = navigator.onLine;
-  const oldest = q.length ? Date.now() - (q[0].ts || 0) : 0;
-  if (q.length && (!online || oldest > 4000)) return { text: (online ? '' : 'Offline, ') + q.length + ' waiting to sync', ok: false };
-  if (!online) return { text: 'Offline', ok: false };
-  if (S.started && S.rt !== 'SUBSCRIBED' && S.rt !== 'idle' && Date.now() - S.rtSince > 8000) return { text: 'Reconnecting', ok: false };
-  if (Date.now() < syncedUntil) return { text: 'Synced', ok: true };
-  return null;
+  const pv = PREVIEW && PREVIEW.q.get('sync');
+  const n = pv ? parseInt(PREVIEW.q.get('waiting') || '0', 10) : qLoad().length;
+  const online = pv ? pv !== 'offline' : navigator.onLine;
+  if (!pv && S.rt === 'SUBSCRIBED' && !n && !S.loadFailed) markSynced();
+  const asOf = S.syncedAt ? ' · as of ' + fmtTime(S.syncedAt) : '';
+  if (!online) return { kind: 'offline', pill: 'Offline', bar: 'Offline' + (n ? ' · ' + n + ' waiting' : '') + asOf };
+  if (S.retrying || pv === 'busy') return { kind: 'busy', pill: 'Updating' };
+  const oldest = n && !pv ? Date.now() - (qLoad()[0].ts || 0) : 0;
+  const rtDown = !pv && S.started && S.rt !== 'SUBSCRIBED' && S.rt !== 'idle' && Date.now() - S.rtSince > 8000;
+  if (pv === 'failed' || S.loadFailed || oldest > 8000 || rtDown) return { kind: 'failed', pill: 'Not updated', bar: "Couldn't update. Tap to try again" + asOf };
+  if (n) return { kind: 'busy', pill: 'Saving' };
+  return { kind: 'ok', pill: 'Synced' };
 }
 function updateSyncUI() {
-  const el = $('#sync-pill');
+  const pill = $('#sync-pill'), bar = $('#sync-bar');
+  if (!pill) return;
   const st = syncState();
-  if (pillWasShown && !st) {
-    // went from showing a problem to healthy: flash Synced for 2s
-    const was = el && el.dataset.bad === '1';
-    if (was) { syncedUntil = Date.now() + 2000; clearTimeout(syncedTimer); syncedTimer = setTimeout(updateSyncUI, 2100); return updateSyncUI(); }
-  }
-  pillWasShown = !!(st && !st.ok);
-  if (!el) return;
-  if (!st) { el.hidden = true; el.dataset.bad = '0'; return; }
-  el.hidden = false;
-  el.textContent = st.text;
-  el.classList.toggle('ok', st.ok);
-  el.dataset.bad = st.ok ? '0' : '1';
+  pill.dataset.kind = st.kind;
+  pill.querySelector('b').textContent = st.pill;
+  if (justSynced && st.kind === 'ok') { justSynced = false; pill.classList.remove('just'); void pill.offsetWidth; pill.classList.add('just'); }
+  if (bar) { bar.hidden = !st.bar; bar.dataset.kind = st.kind; if (st.bar) bar.textContent = st.bar; }
+}
+async function retrySync() {
+  if (PREVIEW || S.retrying) return;
+  S.retrying = true; S.loadFailed = false; updateSyncUI();
+  if (S.rt !== 'SUBSCRIBED') subscribe();
+  try { await flush(); await loadAll(); } finally { S.retrying = false; render(); }
 }
 
 function addEvent(row) {
@@ -440,7 +450,10 @@ async function loadAll() {
     S.settings = {};
     st.data.forEach((r) => { S.settings[r.key] = r.value; });
     cacheSave();
+    S.loadFailed = false;
+    if (!qLoad().length) markSynced();
   } catch (e) {
+    if (navigator.onLine) S.loadFailed = true; // offline is shown as Offline, not as a failure
     if (!isNetError(e)) toast('Could not load data: ' + (e.message || e));
   }
 }
@@ -449,6 +462,7 @@ function loadCache() {
   try {
     const c = JSON.parse(ls.get('bt_cache', 'null'));
     if (c) { S.events = c.events || []; S.tasks = c.tasks || []; S.settings = c.settings || {}; sortEvents(); }
+    S.syncedAt = +ls.get('bt_synced_at', '0') || 0;
   } catch (e) {}
 }
 
@@ -511,8 +525,9 @@ function render() {
 
   app.innerHTML =
     '<header class="top"><h1>' + esc(babyName()) + (dol ? '<small>day ' + dol + '</small>' : '') + '</h1>' +
-    '<div style="display:flex;align-items:center;gap:6px"><span class="pill" id="sync-pill" role="status" hidden></span>' +
+    '<div style="display:flex;align-items:center;gap:6px"><span class="pill sync" id="sync-pill" role="status"><i></i><b></b></span>' +
     '<button class="iconbtn" data-act="settings" aria-label="Settings">' + ic('gear') + '</button></div></header>' +
+    '<button class="syncbar" id="sync-bar" data-act="sync-retry" hidden></button>' +
     '<main id="main">' + body + '</main>' +
     '<div class="bottombar"><div class="quick">' +
     '<button class="btn primary" data-act="feed">' + ic('feed') + 'Feed</button>' +
@@ -1337,6 +1352,7 @@ const actions = {
   },
   'task-cal': (t) => calendarSheet(t.dataset.id),
   'sum-range': (t) => { S.sumRange = t.dataset.r; render(); },
+  'sync-retry': () => { if (syncState().kind === 'failed') retrySync(); else toast(navigator.onLine ? 'Changes will sync when the connection is back' : 'Offline. Changes are saved on this phone and will sync later'); },
   'copy-summary': async () => {
     const text = buildSummary(S.sumRange);
     try { await navigator.clipboard.writeText(text); toast('Summary copied'); }
@@ -1458,6 +1474,7 @@ function previewBoot() {
   if (P.screen === 'signin') { render(); return; }
   S.user = { id: 'me', email: 'sam@example.com' };
   Object.assign(S, previewData(q), { started: true, rt: 'SUBSCRIBED' });
+  S.syncedAt = q.get('sync') ? Date.now() - 25 * MIN : Date.now(); // sync=offline|failed|busy, waiting=<n>
   sortEvents();
   if (['home', 'timeline', 'tasks', 'trends'].includes(P.screen)) S.tab = P.screen;
   render();
