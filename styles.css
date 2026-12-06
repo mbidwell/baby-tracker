@@ -116,7 +116,8 @@ main#main > * { flex-shrink: 0; }
 .btn.primary .ic { color: currentColor; }
 .btn.outline { background: transparent; color: var(--accent); border: 1.5px solid var(--accent); }
 .btn.ghost { background: transparent; }
-.btn.danger { background: transparent; color: var(--alert-text); border: 1px solid var(--alert); }
+/* Delete is quiet, not red: red means overdue or an error, and a delete can be undone for a few seconds. */
+.btn.danger { background: transparent; color: var(--muted); border-color: transparent; box-shadow: none; font-weight: 500; }
 .btn.danger .ic { color: currentColor; }
 .btn.round { border-radius: 999px; padding: 0; }
 .btn.big { width: 100%; font-size: 18px; }
