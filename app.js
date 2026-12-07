@@ -587,15 +587,15 @@ function homeHtml() {
       if (i < scaleH) ticks += '<i style="left:' + left + '%"></i>';
       labels += '<span style="left:' + left + '%">' + i + 'h</span>';
     }
-    html += '<section class="card status feed' + (over ? ' alert' : '') + '"><div class="label">' + ic('feed') + 'Last feed</div>' +
+    html += '<div class="herostack"><section class="card status feed hero' + (over ? ' alert' : '') + '"><div class="label">' + ic('feed') + 'Last feed</div>' +
       '<div class="big">' + fmtDur(since) + '</div>' +
       '<div class="sub">' + fmtOz(lf.amount_oz || 0) + ' oz · ' + fmtTime(lf.started_at) + (who(lf) ? ' · ' + esc(who(lf)) : '') + '</div>' +
       '<div class="gaugebox" aria-hidden="true"><div class="gauge' + (over ? ' alert' : '') + '"><div class="fill" style="width:' + (pct * 100).toFixed(1) + '%"></div>' + ticks + '<b style="left:' + Math.min(100, gap / scale * 100).toFixed(1) + '%"></b></div>' +
       '<div class="gauge-labels mono">' + labels + '</div></div>' +
-      '<div class="next-line">Next feed around ' + fmtTime(next) + ' (' + (over ? fmtDur(now - next) + ' overdue' : 'in ' + fmtDur(next - now)) + ')</div></section>';
+      '<div class="next-line">Next feed around ' + fmtTime(next) + ' (' + (over ? fmtDur(now - next) + ' overdue' : 'in ' + fmtDur(next - now)) + ')</div></section></div>';
   } else {
-    html += '<section class="card status feed"><div class="label">' + ic('feed') + 'Last feed</div><div class="sub" style="margin-top:8px">' +
-      (isCozy() ? "Nothing yet today. Log the first feed when you're ready." : 'Nothing logged yet. First feed counts.') + '</div></section>';
+    html += '<div class="herostack"><section class="card status feed hero"><div class="label">' + ic('feed') + 'Last feed</div><div class="sub" style="margin-top:8px">' +
+      (isCozy() ? "Nothing yet today. Log the first feed when you're ready." : 'Nothing logged yet. First feed counts.') + '</div></section></div>';
   }
 
   html += nextUpHtml(now);
