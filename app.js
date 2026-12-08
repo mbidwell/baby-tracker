@@ -132,6 +132,7 @@ const S = {
   settings: {},
   tab: 'home',
   tlDay: startOfDay(new Date()),
+  dayCard: 0,
   sumRange: '7d',
   trMore: false,
   channel: null,
@@ -550,6 +551,7 @@ function render() {
     nav.style.setProperty('--i', tabIdx);
   }
   lastTabIdx = tabIdx;
+  wireDayCards(app);
   if (main) {
     main.scrollTop = scroll;
     // The header is frosted glass over the list; a hairline shows once something is underneath it.
@@ -625,15 +627,41 @@ function homeHtml() {
     html += '<div class="banner"><span>' + ic('tummy') + ' Tummy time ' + fmtDur(now - new Date(tummyOpen.started_at).getTime()) + '</span><button class="btn primary" data-act="tummy-stop">Stop</button></div>';
   }
 
-  // Today's totals
-  const t = dayStats(startOfDay(new Date()));
-  html += '<section class="card"><h2>Today</h2><div class="totals">' +
-    '<div><b>' + t.feeds + ' · ' + fmtOz(t.oz) + ' oz</b><span>Feeds</span></div>' +
-    '<div><b>' + fmtHM(t.sleepMs) + '</b><span>Sleep</span></div>' +
-    '<div><b>' + t.wet + '</b><span>Wet diapers</span></div>' +
-    '<div><b>' + t.dirty + '</b><span>Dirty diapers</span></div></div></section>';
+  html += dayCardsHtml();
 
   return html;
+}
+
+/* ---------- Day cards (Home): today first, swipe left for earlier days. Tap one to open that day in Timeline. ---------- */
+const DAY_CARDS = 7;
+function dayCardsHtml() {
+  const today = startOfDay(new Date());
+  const days = [];
+  for (let i = 0; i < DAY_CARDS; i++) days.push(startOfDay(new Date(today.getTime() - i * DAY + 3 * HR)));
+  const card = (d, i) => {
+    const t = dayStats(d);
+    const when = i === 0 ? 'Today' : i === 1 ? 'Yesterday' : d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+    return '<button class="card dcard" data-act="open-day" data-day="' + d.getTime() + '" aria-label="' + esc(when) + ', open in Timeline"><h2>' + esc(when) + '</h2><div class="totals">' +
+      '<div><b>' + t.feeds + ' · ' + fmtOz(t.oz) + ' oz</b><span>Feeds</span></div>' +
+      '<div><b>' + fmtHM(t.sleepMs) + '</b><span>Sleep</span></div>' +
+      '<div><b>' + t.wet + '</b><span>Wet diapers</span></div>' +
+      '<div><b>' + t.dirty + '</b><span>Dirty diapers</span></div></div></button>';
+  };
+  return '<div class="dayswipe-wrap"><div class="dayswipe" aria-label="Day totals, swipe for earlier days">' + days.map(card).join('') + '</div>' +
+    '<div class="ddots" aria-hidden="true">' + days.map((_, i) => '<i class="' + (i === S.dayCard ? 'on' : '') + '"></i>').join('') + '</div></div>';
+}
+// The strip is redrawn on every render, so keep its place and move the dot as it scrolls.
+function wireDayCards(app) {
+  const sw = $('.dayswipe', app);
+  if (!sw) return;
+  const step = () => (sw.firstElementChild ? sw.firstElementChild.offsetWidth + 10 : 1);
+  sw.scrollLeft = S.dayCard * step();
+  sw.addEventListener('scroll', () => {
+    const i = Math.max(0, Math.min(DAY_CARDS - 1, Math.round(sw.scrollLeft / step())));
+    if (i === S.dayCard) return;
+    S.dayCard = i;
+    sw.parentElement.querySelectorAll('.ddots i').forEach((d, j) => d.classList.toggle('on', j === i));
+  }, { passive: true });
 }
 
 /* ---------- Next up (Home) ---------- */
@@ -1404,6 +1432,7 @@ const actions = {
   'sleep-toggle': toggleSleep,
   'tummy-stop': stopTummy,
   edit: (t) => editSheet(t.dataset.id),
+  'open-day': (t) => { S.tlDay = new Date(+t.dataset.day); S.tab = 'timeline'; render(); const m = $('#main'); if (m) m.scrollTop = 0; },
   'day-prev': () => { S.tlDay = startOfDay(new Date(S.tlDay.getTime() - DAY + 3 * HR)); render(); },
   'day-next': () => {
     const n = startOfDay(new Date(S.tlDay.getTime() + DAY + 3 * HR));
