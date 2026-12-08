@@ -372,3 +372,37 @@ html[data-vfix] .sheet { box-shadow: 0 80px 0 var(--bg); }
 [data-theme="cozy"] .gauge i, [data-theme="cozy-night"] .gauge i { top: -2px; height: 14px; background: rgba(74, 58, 72, .28); }
 [data-theme="cozy"] .gauge b, [data-theme="cozy-night"] .gauge b { top: -4px; height: 18px; background: var(--card-text); opacity: .6; }
 [data-theme="cozy"] .gauge-labels, [data-theme="cozy-night"] .gauge-labels { color: var(--card-muted); font-size: 12px; }
+
+/* ---------- Settings: grouped rows and look tiles (release 17) ---------- */
+.grpw { display: flex; flex-direction: column; gap: 8px; }
+.gt { margin: 4px 0 0 6px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.grp { background: var(--surface); border: var(--border); border-radius: var(--r-card); box-shadow: var(--shadow); padding: 2px 16px; }
+.hint { margin: 0 6px; font-size: 13px; color: var(--muted); }
+.grp .hint { margin: 0 0 14px; }
+.fl { width: 100%; min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 16px; color: var(--text); }
+.fl + .fl, .tiles + .fl { border-top: 1px solid var(--line); }
+.fl[hidden] + .fl { border-top: 0; }
+.sheet .fl input { flex: 1; width: auto; min-width: 0; min-height: 52px; padding: 0; border: 0; border-radius: 0; background: transparent; text-align: right; color: var(--muted); box-shadow: none; }
+.sheet .fl input:focus { outline: none; color: var(--text); }
+.fl input::placeholder { color: var(--muted); opacity: .7; }
+.fl:focus-within { box-shadow: inset 0 -2px 0 var(--accent); }
+.fl .dt { flex: 1; display: flex; justify-content: flex-end; gap: 10px; }
+.fl .dt input { flex: 0 1 auto; }
+.sheet .fl input[type="date"], .sheet .fl input[type="time"] { text-align: right; line-height: 52px; }
+.fl input::-webkit-date-and-time-value { text-align: right; }
+.grp .dbg { margin: 12px 0; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px 0; }
+.tile { min-height: 88px; padding: 12px; border-radius: var(--r-btn); background: var(--surface-2); border: 2px solid transparent; color: var(--text);
+  display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; gap: 10px; text-align: left; font: inherit; }
+[data-theme="cozy"] .tile, [data-theme="cozy-night"] .tile { border-radius: 20px; }
+.tile b { display: block; font-size: 15px; font-weight: 700; line-height: 1.2; }
+.tile small { display: block; font-size: 12px; color: var(--muted); line-height: 1.25; margin-top: 2px; }
+.tile.sel { border-color: var(--text); }
+.sw { display: flex; }
+.sw i { width: 18px; height: 18px; border-radius: 50%; margin-right: -5px; box-shadow: 0 0 0 2px var(--surface-2), inset 0 0 0 1px rgba(128, 128, 128, .35); }
+/* Segmented control. Reused by Trends next. */
+.seg { display: inline-flex; flex: none; padding: 3px; gap: 2px; border-radius: var(--r-btn); background: var(--surface-2); }
+.seg button { min-height: 44px; min-width: 56px; padding: 0 12px; border: 0; border-radius: calc(var(--r-btn) - 3px); background: transparent; color: var(--muted); font: inherit; font-size: 15px; font-weight: 600; transition: background-color var(--t-in) var(--ease-out), color var(--t-in) var(--ease-out); }
+.seg button.on { background: var(--accent); color: var(--on-accent); }
+@media (prefers-reduced-motion: reduce) { .seg button { transition: none; } }
+.grp .dbg { border-radius: 12px; }

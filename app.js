@@ -210,7 +210,7 @@ const THEMES = [
   ['night-shift', 'Night shift', 'Dark and dense'],
   ['cozy', 'Cozy', 'Soft and light'],
   ['cozy-night', 'Cozy night', 'Soft and dusky'],
-  ['cozy-auto', 'Cozy, auto', 'Dusky from 8 pm to 6 am']
+  ['cozy-auto', 'Cozy, auto', 'Dusky 8 pm to 6 am']
 ];
 
 /* ============================================================
@@ -1250,9 +1250,10 @@ function calendarSheet(id) {
 /* ---------- Settings, look, and your name ---------- */
 function toneHtml() {
   const cur = ls.get('bt_tone', 'auto');
-  return '<div class="field"><span>Night Shift color (this phone)</span><div class="chips" id="tones">' +
-    [['auto', 'Auto'], ['blue', 'Dad Blue'], ['deep', 'Deep Night']].map((t) => '<button type="button" class="chip' + (cur === t[0] ? ' on' : '') + '" data-tone="' + t[0] + '">' + t[1] + '</button>').join('') +
-    '</div><p class="note-small" style="margin:0">Auto is Dad Blue by day and a dim amber from 10 PM to 6 AM.</p></div>';
+  const on = ls.get('bt_theme', 'night-shift') === 'night-shift';
+  return '<div class="fl" id="tonerow"' + (on ? '' : ' hidden') + '>Night color<span class="seg" id="tones" role="radiogroup" aria-label="Night Shift color">' +
+    [['auto', 'Auto'], ['blue', 'Blue'], ['deep', 'Deep']].map((t) => '<button type="button" role="radio" aria-checked="' + (cur === t[0]) + '" class="' + (cur === t[0] ? 'on' : '') + '" data-tone="' + t[0] + '">' + t[1] + '</button>').join('') +
+    '</span></div><p class="hint" id="tonehint"' + (on ? '' : ' hidden') + '>Auto is Dad Blue by day and a dim amber from 10 PM to 6 AM.</p>';
 }
 function wireTone(el) {
   el.addEventListener('click', (e) => {
@@ -1260,7 +1261,7 @@ function wireTone(el) {
     if (!b) return;
     ls.set('bt_tone', b.dataset.tone);
     applyTheme();
-    el.querySelectorAll('[data-tone]').forEach((x) => x.classList.toggle('on', x === b));
+    el.querySelectorAll('[data-tone]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); });
   });
 }
 /* Temporary layout readout (round 3). Remove once the numbers are in. */
@@ -1273,9 +1274,19 @@ function layoutReadout() {
     'ms  event  innerH vvH screenH clientH mainSH/CH navBottom appBottom fix\n';
   return head + DBG.map((r) => r.t + ' ' + r.tag + ' ' + r.iH + ' ' + r.vv + ' ' + r.sH + ' ' + r.cH + ' ' + r.mSH + '/' + r.mCH + ' ' + r.nav + ' ' + r.app + ' ' + r.fix).join('\n');
 }
+// Each tile shows the look's own colours, so the dots stay true whichever look is on now.
+const LOOK_SW = { 'night-shift': ['#12171C', '#6F93B8', '#8FB0A0'], cozy: ['#FBF1F4', '#EE8FA3', '#F7DC8C'], 'cozy-night': ['#241B2A', '#F2A0B2', '#A99CCB'], 'cozy-auto': ['#FBF1F4', '#241B2A', '#EE8FA3'] };
 function lookHtml(current) {
-  return '<div class="stack" id="looks">' + THEMES.map((t) =>
-    '<button class="btn' + (current === t[0] ? ' primary' : '') + '" data-look="' + t[0] + '" style="justify-content:space-between"><span>' + t[1] + '</span><span style="font-weight:400;font-size:14px">' + t[2] + '</span></button>').join('') + '</div>';
+  return '<div class="tiles" id="looks" role="radiogroup" aria-label="Look">' + THEMES.map((t) =>
+    '<button type="button" class="tile' + (current === t[0] ? ' sel' : '') + '" role="radio" aria-checked="' + (current === t[0]) + '" data-look="' + t[0] + '">' +
+    '<span class="sw" aria-hidden="true">' + LOOK_SW[t[0]].map((c) => '<i style="background:' + c + '"></i>').join('') + '</span>' +
+    '<span><b>' + t[1] + '</b><small>' + t[2] + '</small></span></button>').join('') + '</div>';
+}
+function markLook(el) {
+  const cur = ls.get('bt_theme', 'night-shift');
+  el.querySelectorAll('[data-look]').forEach((x) => { const on = x.dataset.look === cur; x.classList.toggle('sel', on); x.setAttribute('aria-checked', on); });
+  const ns = cur === 'night-shift';
+  ['#tonerow', '#tonehint'].forEach((q) => { const r = $(q, el); if (r) r.hidden = !ns; });
 }
 function wireLook(el, onPick) {
   el.addEventListener('click', (e) => {
@@ -1309,17 +1320,21 @@ function nameSheet(then) {
 function settingsSheet() {
   const birth = S.settings.birth_datetime ? new Date(S.settings.birth_datetime) : null;
   openSheet('Settings',
-    '<label class="field">Baby name<input type="text" id="s-name" value="' + esc(S.settings.baby_name || '') + '" placeholder="Baby"></label>' +
-    '<div class="field"><span>Birth date and time</span>' + dtHtml('sb', birth) + '</div>' +
-    '<label class="field">Target hours between feeds<input type="number" inputmode="decimal" step="0.25" min="1" id="s-int" value="' + esc(S.settings.feed_interval_target_hours || '3') + '"></label>' +
-    '<label class="field">Your name<input type="text" id="s-me" value="' + esc(S.settings[myNameKey()] || '') + '" placeholder="' + esc(S.user.email.split('@')[0]) + '"></label>' +
-    '<div class="field"><span>Look (this phone)</span>' + lookHtml(ls.get('bt_theme', 'night-shift')) + '</div>' + toneHtml() +
-    '<div class="field"><span>Layout readout (temporary)</span><pre class="dbg" id="dbg">' + esc(layoutReadout()) + '</pre><div class="chips"><button type="button" class="chip" data-s="dbg-refresh">Refresh readout</button><button type="button" class="chip" data-s="vfix-toggle">Viewport fix: ' + (ls.get('bt_vfix', 'on') === 'off' ? 'off' : 'on') + '</button></div></div>' +
+    '<div class="grpw"><p class="gt">Baby</p><div class="grp">' +
+    '<label class="fl">Name<input type="text" id="s-name" value="' + esc(S.settings.baby_name || '') + '" placeholder="Baby" enterkeyhint="done"></label>' +
+    '<div class="fl">Born' + dtHtml('sb', birth) + '</div>' +
+    '<label class="fl">Hours between feeds<input type="number" inputmode="decimal" step="0.25" min="1" id="s-int" value="' + esc(S.settings.feed_interval_target_hours || '3') + '"></label>' +
+    '</div></div>' +
+    '<div class="grpw"><p class="gt">You</p><div class="grp">' +
+    '<label class="fl">Your name<input type="text" id="s-me" value="' + esc(S.settings[myNameKey()] || '') + '" placeholder="' + esc(S.user.email.split('@')[0]) + '" enterkeyhint="done"></label>' +
+    '</div><p class="hint">Shown next to what you log. Both phones see it.</p></div>' +
+    '<div class="grpw"><p class="gt">Look on this phone</p><div class="grp">' + lookHtml(ls.get('bt_theme', 'night-shift')) + toneHtml() + '</div></div>' +
+    '<div class="grpw"><p class="gt">Layout readout (temporary)</p><div class="grp"><pre class="dbg" id="dbg">' + esc(layoutReadout()) + '</pre><div class="chips" style="padding-bottom:12px"><button type="button" class="chip" data-s="dbg-refresh">Refresh readout</button><button type="button" class="chip" data-s="vfix-toggle">Viewport fix: ' + (ls.get('bt_vfix', 'on') === 'off' ? 'off' : 'on') + '</button></div></div></div>' +
     '<button class="btn primary big" data-s="save">Save settings</button>' +
     '<button class="btn ghost big" data-s="signout">Sign out</button>',
     (el, close) => {
       wireTone(el);
-      wireLook(el, () => { render(); el.querySelectorAll('[data-look]').forEach((x) => x.classList.toggle('primary', x.dataset.look === ls.get('bt_theme', 'night-shift'))); });
+      wireLook(el, () => { render(); markLook(el); });
       el.addEventListener('click', async (e) => {
         const b = e.target.closest('[data-s]');
         if (!b) return;
