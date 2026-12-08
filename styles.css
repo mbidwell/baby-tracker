@@ -429,3 +429,29 @@ html[data-vfix] .sheet { box-shadow: 0 80px 0 var(--bg); }
 .ddots i { width: 6px; height: 6px; border-radius: 50%; background: var(--line); transition: width .2s var(--ease-out), background-color .2s; }
 .ddots i.on { width: 18px; border-radius: 3px; background: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .ddots i { transition: none; } }
+
+/* Big rows at night (HomeOS store mode, adapted): in the deep Night Shift tone, rows, buttons and fields grow for one-handed
+   3 AM use. The header and tab bar keep their size so the data-vfix layout is untouched. */
+[data-tone="deep"][data-theme="night-shift"] .row,
+[data-tone="deep"][data-theme="night-shift"] .nrow { min-height: 78px; gap: 14px; }
+[data-tone="deep"][data-theme="night-shift"] .row .mid b,
+[data-tone="deep"][data-theme="night-shift"] .nrow .mid b { font-size: 19px; }
+[data-tone="deep"][data-theme="night-shift"] .row .mid span,
+[data-tone="deep"][data-theme="night-shift"] .row .time,
+[data-tone="deep"][data-theme="night-shift"] .nrow .cd { font-size: 16px; }
+[data-tone="deep"][data-theme="night-shift"] .tl .row .mid b .ic { width: 21px; height: 21px; }
+[data-tone="deep"][data-theme="night-shift"] .checkbtn { width: 56px; height: 56px; }
+[data-tone="deep"][data-theme="night-shift"] .btn { min-height: 64px; font-size: 17px; }
+[data-tone="deep"][data-theme="night-shift"] .btn.big { font-size: 20px; }
+[data-tone="deep"][data-theme="night-shift"] .quick .btn { min-height: 70px; font-size: 14.5px; }
+[data-tone="deep"][data-theme="night-shift"] .kinds .btn { min-height: 110px; font-size: 20px; }
+[data-tone="deep"][data-theme="night-shift"] .menu .btn { min-height: 96px; }
+[data-tone="deep"][data-theme="night-shift"] .chip { min-height: 52px; font-size: 17px; }
+[data-tone="deep"][data-theme="night-shift"] .sheet input:not([type="checkbox"]):not([type="radio"]),
+[data-tone="deep"][data-theme="night-shift"] .sheet select { min-height: 64px; font-size: 18px; }
+[data-tone="deep"][data-theme="night-shift"] .fl { min-height: 64px; font-size: 17px; }
+[data-tone="deep"][data-theme="night-shift"] .sheet .fl input { min-height: 60px; }
+[data-tone="deep"][data-theme="night-shift"] .seg button { min-height: 52px; font-size: 16px; }
+[data-tone="deep"][data-theme="night-shift"] .more { min-height: 60px; font-size: 16px; }
+[data-tone="deep"][data-theme="night-shift"] .toggle { min-height: 64px; }
+[data-tone="deep"][data-theme="night-shift"] .btn.round { width: 64px; height: 64px; min-width: 64px; }
