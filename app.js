@@ -513,7 +513,21 @@ const dayStats = (dayStart) => BTL.dayStats(S.events, dayStart.getTime(), Date.n
    ============================================================ */
 const eyebrowDate = () => new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 let lastTabIdx = -1;
-function render() {
+// A redraw rebuilds #app. If someone is typing in it, put their text, cursor and focus back afterwards.
+function keepTyping(draw) {
+  const a = document.activeElement;
+  const typing = a && a.id && a.closest && a.closest('#app') && /INPUT|TEXTAREA/.test(a.tagName) && a.type !== 'checkbox'
+    ? { id: a.id, value: a.value, start: a.selectionStart, end: a.selectionEnd } : null;
+  draw();
+  if (!typing) return;
+  const el = document.getElementById(typing.id);
+  if (!el || el === a) return;
+  el.value = typing.value; el.focus({ preventScroll: true });
+  try { el.setSelectionRange(typing.start, typing.end); } catch {}
+}
+
+function render() { keepTyping(draw); }
+function draw() {
   if (!S.user) { renderLogin(); return; }
   const app = $('#app');
   const prev = $('#main');
@@ -898,6 +912,8 @@ function openSheet(title, html, wire) {
   const root = $('#sheet-root');
   root.innerHTML = '<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(title) + '"><div class="grab"><i></i></div><div class="head"><h2>' + esc(title) + '</h2><button class="iconbtn" data-sheet="close" aria-label="Close">' + ic('close') + '</button></div><div class="stack">' + html + '</div></div></div>';
   const el = $('.sheet', root);
+  // The keyboard's return key reads "done" on one-line fields.
+  el.querySelectorAll('input').forEach((i) => { if (ONE_LINE.test(i.type) && !i.hasAttribute('enterkeyhint')) i.setAttribute('enterkeyhint', 'done'); });
   $('#scrim').addEventListener('click', (e) => { if (e.target.id === 'scrim') closeSheet(); });
   el.addEventListener('click', (e) => { if (e.target.closest('[data-sheet="close"]')) closeSheet(); });
   makeDismissable(el);
@@ -930,6 +946,13 @@ function closeSheet(instant) {
   setTimeout(() => { if (scrim.parentNode === root) root.innerHTML = ''; }, 180);
 }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#scrim')) closeSheet(); });
+// Enter on a one-line field in a sheet closes the keyboard (the sheet's own button saves). Sign-in keeps Enter to submit.
+const ONE_LINE = /^(text|number|email|search|tel|url)$/;
+document.addEventListener('keydown', (e) => {
+  const t = e.target;
+  if (e.key !== 'Enter' || e.isComposing || t.tagName !== 'INPUT' || !ONE_LINE.test(t.type) || !t.closest('.sheet')) return;
+  e.preventDefault(); t.blur();
+});
 
 /* Drag the handle or title down to dismiss. */
 function makeDismissable(sheet) {
