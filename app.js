@@ -132,7 +132,8 @@ const S = {
   settings: {},
   tab: 'home',
   tlDay: startOfDay(new Date()),
-  sumRange: '24h',
+  sumRange: '7d',
+  trMore: false,
   channel: null,
   rt: 'idle',
   rtSince: Date.now(),
@@ -677,13 +678,15 @@ function timelineHtml() {
   } else {
     const st = dayStats(S.tlDay);
     html += '<section class="card"><div class="daysum mono">' + st.feeds + ' feed' + (st.feeds === 1 ? '' : 's') + ', ' + fmtOz(st.oz) + ' oz, ' + st.wet + ' wet, ' + st.dirty + ' dirty, ' + fmtHM(st.sleepMs) + ' sleep</div>' +
-      '<div class="rows tl">' + evs.map((e) => {
-      const time = (e.type === 'sleep' || e.type === 'tummy') ? fmtTime(e.started_at) + (e.ended_at ? ' – ' + fmtTime(e.ended_at) : ' – now') : fmtTime(e.started_at);
-      const icon = e.type === 'diaper' ? (e.diaper_kind || 'diaper') : e.type;
-      return '<button class="row" style="--dotc:' + DOT[e.type] + '" data-act="edit" data-id="' + e.id + '"><span class="dot2"></span><span class="mid"><b>' + ic(icon, 18) + esc(eventTitle(e)) + '</b><span>' + esc(eventDetail(e)) + '</span></span><span class="time">' + time + (who(e) ? '<br>' + esc(who(e)) : '') + '</span></button>';
-    }).join('') + '</div></section>';
+      '<div class="rows tl">' + evs.map(evRow).join('') + '</div></section>';
   }
   return html;
+}
+
+function evRow(e) {
+  const time = (e.type === 'sleep' || e.type === 'tummy') ? fmtTime(e.started_at) + (e.ended_at ? ' – ' + fmtTime(e.ended_at) : ' – now') : fmtTime(e.started_at);
+  const icon = e.type === 'diaper' ? (e.diaper_kind || 'diaper') : e.type;
+  return '<button class="row" style="--dotc:' + DOT[e.type] + '" data-act="edit" data-id="' + e.id + '"><span class="dot2"></span><span class="mid"><b>' + ic(icon, 18) + esc(eventTitle(e)) + '</b><span>' + esc(eventDetail(e)) + '</span></span><span class="time">' + time + (who(e) ? '<br>' + esc(who(e)) : '') + '</span></button>';
 }
 
 /* ---------- Tasks ---------- */
@@ -788,12 +791,40 @@ function buildSummary(range) {
   return lines.join('\n');
 }
 
+// 24 hours: what happened since this time yesterday. 7 days: the charts. The summary follows the same switch.
+function trendsSeg() {
+  return '<div class="seg wide" role="radiogroup" aria-label="Range">' + [['24h', '24 hours'], ['7d', '7 days']].map((r) =>
+    '<button type="button" role="radio" aria-checked="' + (S.sumRange === r[0]) + '" class="' + (S.sumRange === r[0] ? 'on' : '') + '" data-act="sum-range" data-r="' + r[0] + '">' + r[1] + '</button>').join('') + '</div>';
+}
+function summaryCard() {
+  return '<section class="card"><h2>Pediatrician summary</h2>' +
+    '<pre class="summary">' + esc(buildSummary(S.sumRange)) + '</pre><button class="btn big" data-act="copy-summary">Copy summary</button></section>';
+}
+const DAY_LIST = 5;
+function trends24Html() {
+  const now = Date.now(), from = now - DAY;
+  const evs = S.events.filter((e) => { const t = new Date(e.started_at).getTime(); return t >= from && t <= now; });
+  const feeds = evs.filter((e) => e.type === 'feed');
+  const oz = feeds.reduce((a, e) => a + (+e.amount_oz || 0), 0);
+  const kind = (k) => evs.filter((e) => e.type === 'diaper' && (e.diaper_kind === k || e.diaper_kind === 'both')).length;
+  const sleepMs = S.events.filter((e) => e.type === 'sleep').reduce((a, e) => a + overlap(e, from, now), 0);
+  const tile = (v, l, c) => '<div class="kpi' + (c ? ' ' + c : '') + '"><b>' + v + '</b><span>' + l + '</span></div>';
+  let html = '<section class="card"><h2>Since this time yesterday</h2><div class="kpis">' +
+    tile(feeds.length, feeds.length === 1 ? 'feed' : 'feeds') + tile(fmtOz(oz), 'oz') + tile(kind('wet'), 'wet') + tile(kind('dirty'), 'dirty') + tile(fmtHM(sleepMs), 'sleep', 'w2') +
+    '</div></section>';
+  if (!evs.length) return html + '<div class="card empty">Nothing logged in the last 24 hours.</div>';
+  const shown = S.trMore ? evs : evs.slice(0, DAY_LIST), more = evs.length - shown.length;
+  html += '<section class="card"><h2>Everything logged</h2><div class="rows tl">' + shown.map(evRow).join('') + '</div>' +
+    (more ? '<button class="more" data-act="tr-more">Show ' + more + ' more</button>' : S.trMore && evs.length > DAY_LIST ? '<button class="more" data-act="tr-more">Show less</button>' : '') + '</section>';
+  return html;
+}
 function trendsHtml() {
+  if (S.sumRange === '24h') return trendsSeg() + trends24Html() + summaryCard();
   const days = lastDays(7);
   const stats = days.map((d) => dayStats(d));
   const idx = (d) => days.findIndex((x) => x.getTime() === d.getTime());
   const daysWithData = days.filter((d) => S.events.some((e) => dayKey(e.started_at) === dayKey(d))).length;
-  let html = '';
+  let html = trendsSeg();
   if (daysWithData < 3) html += '<div class="card empty">Not enough data yet. Charts fill in after a few days of logging.</div>';
   const dol = dayOfLife();
   if (dol) {
@@ -810,8 +841,7 @@ function trendsHtml() {
     '<div class="legend"><span><i style="background:var(--accent)"></i>Wet</span><span><i style="background:var(--accent-2)"></i>Dirty</span></div></section>';
   html += '<section class="card"><h2>Sleep per day</h2>' +
     barChart(days, (d) => [stats[idx(d)].sleepMs], { aria: 'Sleep per day, last 7 days', fmt: (t) => fmtHM(t) }) + '</section>';
-  html += '<section class="card"><h2>Pediatrician summary</h2><div class="chips"><button class="chip' + (S.sumRange === '24h' ? ' on' : '') + '" data-act="sum-range" data-r="24h">Last 24 hours</button><button class="chip' + (S.sumRange === '7d' ? ' on' : '') + '" data-act="sum-range" data-r="7d">Last 7 days</button></div>' +
-    '<pre class="summary">' + esc(buildSummary(S.sumRange)) + '</pre><button class="btn big" data-act="copy-summary">Copy summary</button></section>';
+  html += summaryCard();
   return html;
 }
 
@@ -1388,7 +1418,8 @@ const actions = {
     setTimeout(() => completeTask(t.dataset.id), 240);
   },
   'task-cal': (t) => calendarSheet(t.dataset.id),
-  'sum-range': (t) => { S.sumRange = t.dataset.r; render(); },
+  'sum-range': (t) => { if (S.sumRange === t.dataset.r) return; S.sumRange = t.dataset.r; S.trMore = false; render(); const m = $('#main'); if (m) m.scrollTop = 0; },
+  'tr-more': () => { S.trMore = !S.trMore; render(); },
   'sync-retry': () => { if (syncState().kind === 'failed') retrySync(); else toast(navigator.onLine ? 'Changes will sync when the connection is back' : 'Offline. Changes are saved on this phone and will sync later'); },
   'copy-summary': async () => {
     const text = buildSummary(S.sumRange);
@@ -1483,7 +1514,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 /* ---------- Local preview: sample data (made up), no network ---------- */
-// Screens: home, timeline, tasks, trends, signin. Extras: sheet=<name>, asleep=1, tummy=1, empty=1, undo=1, kb=<px>.
+// Screens: home, timeline, tasks, trends, signin. Extras: sheet=<name>, asleep=1, tummy=1, empty=1, undo=1, kb=<px>, range=24h, more=1.
 function previewData(q) {
   const now = Date.now(), iso = (t) => new Date(t).toISOString();
   const ev = [], tasks = [];
@@ -1519,6 +1550,8 @@ function previewBoot() {
   Object.assign(S, previewData(q), { started: true, rt: 'SUBSCRIBED' });
   S.syncedAt = q.get('sync') ? Date.now() - 25 * MIN : Date.now(); // sync=offline|failed|busy, waiting=<n>
   sortEvents();
+  if (q.get('range') === '24h') S.sumRange = '24h'; // range=24h, more=1
+  if (q.get('more') === '1') S.trMore = true;
   if (['home', 'timeline', 'tasks', 'trends'].includes(P.screen)) S.tab = P.screen;
   render();
   const feed = latest('feed'), task = S.tasks.find((t) => !t.completed_at);

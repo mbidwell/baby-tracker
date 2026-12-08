@@ -406,3 +406,16 @@ html[data-vfix] .sheet { box-shadow: 0 80px 0 var(--bg); }
 .seg button.on { background: var(--accent); color: var(--on-accent); }
 @media (prefers-reduced-motion: reduce) { .seg button { transition: none; } }
 .grp .dbg { border-radius: 12px; }
+
+/* ---------- Trends: range switch, 24-hour numbers, Show more (release 18) ---------- */
+.seg.wide { display: flex; width: 100%; padding: 4px; gap: 4px; background: var(--surface); border: var(--border); box-shadow: var(--shadow); border-radius: calc(var(--r-btn) + 4px); }
+[data-theme="cozy"] .seg.wide, [data-theme="cozy-night"] .seg.wide { border-radius: 999px; }
+.seg.wide button { flex: 1; min-height: 46px; }
+.kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.kpi { background: var(--surface-2); border-radius: var(--r-btn); padding: 10px 12px; min-width: 0; }
+[data-theme="cozy"] .kpi, [data-theme="cozy-night"] .kpi { border-radius: 18px; }
+.kpi b { display: block; font-family: var(--font-head); font-weight: var(--head-weight); font-size: 26px; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kpi span { font-size: 13px; color: var(--muted); }
+.more { width: 100%; min-height: 52px; margin-top: 10px; border-radius: var(--r-btn); border: 1.5px dashed var(--line); background: transparent; color: var(--muted); font: inherit; font-size: 15px; font-weight: 700; }
+[data-theme="cozy"] .more, [data-theme="cozy-night"] .more { border-radius: 18px; }
+.kpi.w2 { grid-column: span 2; }
