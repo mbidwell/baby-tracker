@@ -1381,19 +1381,25 @@ function toneHtml() {
 }
 function wireTone(el) {
   el.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-tone]');
+    const b = e.target.closest('#tones [data-tone]'); // <html> carries data-tone too, so scope it
     if (!b) return;
     ls.set('bt_tone', b.dataset.tone);
     applyTheme();
     el.querySelectorAll('[data-tone]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); });
   });
 }
-/* Temporary layout readout (round 3). Remove once the numbers are in. */
+/* Layout readout for checking the iPhone viewport fix on the real phone. Hidden: tap Version in Settings 5 times to show
+   or hide it (saved on this phone as bt_debug). */
+const BUILD = 'bt-v33'; // keep in step with VERSION in sw.js
+let verTaps = 0, verTimer = 0;
+function diagHtml() {
+  return '<div class="grpw" id="diag"><p class="gt">Layout readout</p><div class="grp"><pre class="dbg" id="dbg">' + esc(layoutReadout()) + '</pre><div class="chips" style="padding-bottom:12px"><button type="button" class="chip" data-s="dbg-refresh">Refresh readout</button><button type="button" class="chip" data-s="vfix-toggle">Viewport fix: ' + (ls.get('bt_vfix', 'on') === 'off' ? 'off' : 'on') + '</button></div></div></div>';
+}
 function layoutReadout() {
   dbgSnap('readout opened');
   const probe = document.getElementById('sa-probe') || (() => { const d = document.createElement('div'); d.id = 'sa-probe'; document.body.appendChild(d); return d; })();
   const cs = getComputedStyle(probe);
-  const head = 'safe-area bottom ' + cs.paddingBottom + ', top ' + cs.paddingTop + '\nstandalone ' + (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches) + '   build bt-v9\n' +
+  const head = 'safe-area bottom ' + cs.paddingBottom + ', top ' + cs.paddingTop + '\nstandalone ' + (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches) + '   build ' + BUILD + '\n' +
     'viewport fix: ' + (document.documentElement.hasAttribute('data-vfix') ? 'ACTIVE (' + document.documentElement.style.getPropertyValue('--app-h') + ')' : 'not active') + '\n' +
     'ms  event  innerH vvH screenH clientH mainSH/CH navBottom appBottom fix\n';
   return head + DBG.map((r) => r.t + ' ' + r.tag + ' ' + r.iH + ' ' + r.vv + ' ' + r.sH + ' ' + r.cH + ' ' + r.mSH + '/' + r.mCH + ' ' + r.nav + ' ' + r.app + ' ' + r.fix).join('\n');
@@ -1453,9 +1459,10 @@ function settingsSheet() {
     '<label class="fl">Your name<input type="text" id="s-me" value="' + esc(S.settings[myNameKey()] || '') + '" placeholder="' + esc(S.user.email.split('@')[0]) + '" enterkeyhint="done"></label>' +
     '</div><p class="hint">Shown next to what you log. Both phones see it.</p></div>' +
     '<div class="grpw"><p class="gt">Look on this phone</p><div class="grp">' + lookHtml(ls.get('bt_theme', 'night-shift')) + toneHtml() + '</div></div>' +
-    '<div class="grpw"><p class="gt">Layout readout (temporary)</p><div class="grp"><pre class="dbg" id="dbg">' + esc(layoutReadout()) + '</pre><div class="chips" style="padding-bottom:12px"><button type="button" class="chip" data-s="dbg-refresh">Refresh readout</button><button type="button" class="chip" data-s="vfix-toggle">Viewport fix: ' + (ls.get('bt_vfix', 'on') === 'off' ? 'off' : 'on') + '</button></div></div></div>' +
+    (ls.get('bt_debug', '') === '1' ? diagHtml() : '') +
     '<button class="btn primary big" data-s="save">Save settings</button>' +
-    '<button class="btn ghost big" data-s="signout">Sign out</button>',
+    '<button class="btn ghost big" data-s="signout">Sign out</button>' +
+    '<button type="button" class="ver" data-s="ver">Version ' + BUILD.replace('bt-v', '') + '</button>',
     (el, close) => {
       wireTone(el);
       wireLook(el, () => { render(); markLook(el); });
@@ -1468,6 +1475,18 @@ function settingsSheet() {
           fixViewport();
           b.textContent = 'Viewport fix: ' + (nowOff ? 'off' : 'on');
           $('#dbg', el).textContent = layoutReadout();
+          return;
+        }
+        if (b.dataset.s === 'ver') {
+          verTaps++; clearTimeout(verTimer); verTimer = setTimeout(() => (verTaps = 0), 1500);
+          if (verTaps < 5) return;
+          verTaps = 0;
+          const on = ls.get('bt_debug', '') !== '1';
+          ls.set('bt_debug', on ? '1' : '');
+          const d = $('#diag', el);
+          if (d) d.remove();
+          if (on) $('[data-s="save"]', el).insertAdjacentHTML('beforebegin', diagHtml());
+          toast(on ? 'Layout readout on' : 'Layout readout off');
           return;
         }
         if (b.dataset.s === 'dbg-refresh') { $('#dbg', el).textContent = layoutReadout(); return; }

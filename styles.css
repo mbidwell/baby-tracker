@@ -457,3 +457,4 @@ html[data-vfix] .sheet { box-shadow: 0 80px 0 var(--bg); }
 [data-tone="deep"][data-theme="night-shift"] .more { min-height: 60px; font-size: 16px; }
 [data-tone="deep"][data-theme="night-shift"] .toggle { min-height: 64px; }
 [data-tone="deep"][data-theme="night-shift"] .btn.round { width: 64px; height: 64px; min-width: 64px; }
+.ver { display: block; width: 100%; min-height: 44px; margin-top: 4px; border: 0; background: transparent; color: var(--muted); font: 500 12.5px var(--font-mono); text-align: center; -webkit-user-select: none; user-select: none; }
