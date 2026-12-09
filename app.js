@@ -281,7 +281,8 @@ async function runOp(op) {
   if (op.op === 'insert') return t.insert(op.row);
   if (op.op === 'upsert') return t.upsert(op.row);
   if (op.op === 'update') return t.update(op.patch).eq('id', op.id);
-  if (op.op === 'delete') return t.delete().eq('id', op.id);
+  // Rows are never removed: a delete marks the row (soft delete). Older queued deletes are converted the same way.
+  if (op.op === 'delete') return t.update({ deleted_at: new Date(op.ts || Date.now()).toISOString() }).eq('id', op.id);
   return { error: null };
 }
 // A hung request must not wedge the queue forever.
@@ -400,7 +401,7 @@ function commitDelete() {
   const { row, timer } = pendingDel;
   clearTimeout(timer); pendingDel = null;
   hideUndo();
-  enqueue({ op: 'delete', table: 'events', id: row.id });
+  enqueue({ op: 'update', table: 'events', id: row.id, patch: { deleted_at: new Date().toISOString() } });
 }
 let undoTimer;
 function undoBar(msg, onUndo) {
@@ -438,6 +439,9 @@ function setSetting(key, value) {
   enqueue({ op: 'upsert', table: 'settings', row: { key, value } });
 }
 
+// Soft-deleted rows (deleted_at set) stay in the database but never show in the app.
+const live = (e) => !e.deleted_at;
+
 async function loadAll() {
   if (PREVIEW) return;
   try {
@@ -447,7 +451,7 @@ async function loadAll() {
       sb.from('settings').select('*')
     ]);
     if (ev.error || tk.error || st.error) throw (ev.error || tk.error || st.error);
-    S.events = ev.data; sortEvents();
+    S.events = ev.data.filter(live); sortEvents();
     S.tasks = tk.data;
     S.settings = {};
     st.data.forEach((r) => { S.settings[r.key] = r.value; });
@@ -463,7 +467,7 @@ async function loadAll() {
 function loadCache() {
   try {
     const c = JSON.parse(ls.get('bt_cache', 'null'));
-    if (c) { S.events = c.events || []; S.tasks = c.tasks || []; S.settings = c.settings || {}; sortEvents(); }
+    if (c) { S.events = (c.events || []).filter(live); S.tasks = c.tasks || []; S.settings = c.settings || {}; sortEvents(); }
     S.syncedAt = +ls.get('bt_synced_at', '0') || 0;
   } catch (e) {}
 }
@@ -472,7 +476,7 @@ function subscribe() {
   if (S.channel) { sb.removeChannel(S.channel); S.channel = null; }
   const ch = sb.channel('household');
   ch.on('postgres_changes', { event: '*', schema: 'public', table: 'events' }, (p) => {
-    if (p.eventType === 'DELETE') S.events = S.events.filter((e) => e.id !== p.old.id);
+    if (p.eventType === 'DELETE' || !live(p.new)) S.events = S.events.filter((e) => e.id !== (p.new && p.new.id) && e.id !== (p.old && p.old.id));
     else {
       const i = S.events.findIndex((e) => e.id === p.new.id);
       if (i >= 0) S.events[i] = p.new; else S.events.push(p.new);
@@ -1390,7 +1394,7 @@ function wireTone(el) {
 }
 /* Layout readout for checking the iPhone viewport fix on the real phone. Hidden: tap Version in Settings 5 times to show
    or hide it (saved on this phone as bt_debug). */
-const BUILD = 'bt-v33'; // keep in step with VERSION in sw.js
+const BUILD = 'bt-v34'; // keep in step with VERSION in sw.js
 let verTaps = 0, verTimer = 0;
 function diagHtml() {
   return '<div class="grpw" id="diag"><p class="gt">Layout readout</p><div class="grp"><pre class="dbg" id="dbg">' + esc(layoutReadout()) + '</pre><div class="chips" style="padding-bottom:12px"><button type="button" class="chip" data-s="dbg-refresh">Refresh readout</button><button type="button" class="chip" data-s="vfix-toggle">Viewport fix: ' + (ls.get('bt_vfix', 'on') === 'off' ? 'off' : 'on') + '</button></div></div></div>';
