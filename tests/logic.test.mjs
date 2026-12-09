@@ -96,3 +96,17 @@ test('ics text is escaped and stamped in UTC', () => {
   assert.equal(L.icsEsc(null), '');
   assert.equal(L.icsStamp('2026-03-10T12:05:09.123Z'), '20260310T120509Z');
 });
+
+test('sleepRecord: only a 3h+ sleep longer than every earlier one', () => {
+  const sl = (id, startH, lenMin, extra = {}) => ({ id, type: 'sleep', started_at: at(NOW + startH * HR), ended_at: at(NOW + startH * HR + lenMin * MIN), ...extra });
+  const old = [sl('a', -48, 150), sl('b', -24, 200)];
+  assert.equal(L.sleepRecord(old, sl('c', 0, 170)), 0, 'under 3h never counts');
+  assert.equal(L.sleepRecord(old, sl('c', 0, 190)), 0, 'shorter than the record (200m)');
+  assert.equal(L.sleepRecord(old, sl('c', 0, 200)), 0, 'a tie is not a new record');
+  assert.equal(L.sleepRecord(old, sl('c', 0, 241)), 241 * MIN);
+  const c = sl('c', 0, 241);
+  assert.equal(L.sleepRecord([...old, c], c), 241 * MIN, 'the sleep itself in the list is ignored');
+  assert.equal(L.sleepRecord([sl('d', -5, 300, { deleted_at: at(NOW) })], c), 241 * MIN, 'deleted sleeps do not hold the record');
+  assert.equal(L.sleepRecord(old, { ...c, ended_at: null }), 0, 'an open sleep is not finished');
+  assert.equal(L.sleepRecord(old, { ...c, type: 'tummy' }), 0);
+});

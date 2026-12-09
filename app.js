@@ -1109,9 +1109,29 @@ function diaperSheet() {
     });
 }
 
+/* Celebrate an ending (the big moment is saved for these; everyday logging stays quiet).
+   Confetti in the theme's colours; tap to dismiss; no motion with reduced motion on. */
+let cheerTimer;
+function celebrate(title, sub) {
+  const old = $('.cheer'); if (old) old.remove();
+  const el = document.createElement('div');
+  el.className = 'cheer'; el.setAttribute('role', 'status');
+  const bits = stillMotion() ? '' : '<div class="confetti" aria-hidden="true">' + Array.from({ length: 22 }, (_, i) => '<i style="--x:' + ((i * 37) % 100) + '%;--d:' + ((i % 5) * 0.08).toFixed(2) + 's;--r:' + ((i * 53) % 360) + 'deg"></i>').join('') + '</div>';
+  el.innerHTML = bits + '<span class="cic">' + ic('sleep') + '</span><div><b>' + esc(title) + '</b><small>' + esc(sub) + '</small></div>';
+  el.addEventListener('click', () => el.remove());
+  document.body.appendChild(el);
+  clearTimeout(cheerTimer);
+  cheerTimer = setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), stillMotion() ? 0 : 240); }, 6000);
+}
+
 function toggleSleep() {
   const open = openOf('sleep');
-  if (open) { patchEvent(open.id, { ended_at: new Date().toISOString() }); toast('Sleep stopped'); }
+  if (open) {
+    patchEvent(open.id, { ended_at: new Date().toISOString() });
+    const rec = BTL.sleepRecord(S.events, open);
+    if (rec) celebrate('Longest sleep yet: ' + fmtHM(rec), babyName() + "'s new record. Enjoy the rest.");
+    else toast('Sleep stopped');
+  }
   else { addEvent({ type: 'sleep', started_at: new Date().toISOString(), ended_at: null }); toast('Sleep started'); }
 }
 
@@ -1394,7 +1414,7 @@ function wireTone(el) {
 }
 /* Layout readout for checking the iPhone viewport fix on the real phone. Hidden: tap Version in Settings 5 times to show
    or hide it (saved on this phone as bt_debug). */
-const BUILD = 'bt-v34'; // keep in step with VERSION in sw.js
+const BUILD = 'bt-v35'; // keep in step with VERSION in sw.js
 let verTaps = 0, verTimer = 0;
 function diagHtml() {
   return '<div class="grpw" id="diag"><p class="gt">Layout readout</p><div class="grp"><pre class="dbg" id="dbg">' + esc(layoutReadout()) + '</pre><div class="chips" style="padding-bottom:12px"><button type="button" class="chip" data-s="dbg-refresh">Refresh readout</button><button type="button" class="chip" data-s="vfix-toggle">Viewport fix: ' + (ls.get('bt_vfix', 'on') === 'off' ? 'off' : 'on') + '</button></div></div></div>';
@@ -1632,7 +1652,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 /* ---------- Local preview: sample data (made up), no network ---------- */
-// Screens: home, timeline, tasks, trends, signin. Extras: sheet=<name>, asleep=1, tummy=1, empty=1, undo=1, kb=<px>, range=24h, more=1.
+// Screens: home, timeline, tasks, trends, signin. Extras: sheet=<name>, asleep=1, tummy=1, empty=1, undo=1, kb=<px>, range=24h, more=1, cheer=1.
 function previewData(q) {
   const now = Date.now(), iso = (t) => new Date(t).toISOString();
   const ev = [], tasks = [];
@@ -1681,6 +1701,11 @@ function previewBoot() {
   };
   if (SHEETS[P.sheet]) SHEETS[P.sheet]();
   if (q.get('undo') && feed) removeEvent(feed.id); // shows the undo bar
+  if (q.get('cheer')) { // a 4.5h sleep ends: beats every sample sleep, so the real Wake path celebrates
+    S.events = S.events.filter((e) => !(e.type === 'sleep' && !e.ended_at));
+    S.events.push({ id: 'sLong', type: 'sleep', started_at: new Date(Date.now() - 270 * MIN).toISOString(), ended_at: null, created_by: 'me' });
+    sortEvents(); toggleSleep();
+  }
 }
 
 (async function boot() {

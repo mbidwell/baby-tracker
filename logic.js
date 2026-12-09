@@ -92,7 +92,21 @@
   }
   const icsEsc = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
 
-  const L = { MIN, HR, DAY, pad2, fmtDur, fmtHM, fmtCountdown, fmtOver, feedGapMs, overlap, dayStats, nextDue, recurLabel, icsStamp, rruleFor, icsEsc };
+  // A finished sleep worth celebrating: at least 3 hours, and longer than every earlier finished sleep.
+  // Returns its length in ms, or 0. Deleted rows never count.
+  const RECORD_MIN = 3 * HR;
+  function sleepRecord(events, sleep) {
+    if (!sleep || sleep.type !== 'sleep' || !sleep.ended_at || sleep.deleted_at) return 0;
+    const len = t(sleep.ended_at) - t(sleep.started_at);
+    if (len < RECORD_MIN) return 0;
+    for (const e of events) {
+      if (e === sleep || e.id === sleep.id || e.type !== 'sleep' || !e.ended_at || e.deleted_at) continue;
+      if (t(e.ended_at) - t(e.started_at) >= len) return 0;
+    }
+    return len;
+  }
+
+  const L = { MIN, HR, DAY, pad2, fmtDur, fmtHM, fmtCountdown, fmtOver, feedGapMs, overlap, dayStats, nextDue, recurLabel, icsStamp, rruleFor, icsEsc, sleepRecord };
   if (typeof module === 'object' && module.exports) module.exports = L;
   else root.BTL = L;
 })(this);

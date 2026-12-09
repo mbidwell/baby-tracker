@@ -458,3 +458,22 @@ html[data-vfix] .sheet { box-shadow: 0 80px 0 var(--bg); }
 [data-tone="deep"][data-theme="night-shift"] .toggle { min-height: 64px; }
 [data-tone="deep"][data-theme="night-shift"] .btn.round { width: 64px; height: 64px; min-width: 64px; }
 .ver { display: block; width: 100%; min-height: 44px; margin-top: 4px; border: 0; background: transparent; color: var(--muted); font: 500 12.5px var(--font-mono); text-align: center; -webkit-user-select: none; user-select: none; }
+
+/* Celebration for an ending (release 26): a card above the bottom bar, confetti in the theme's colours. Tap to dismiss. */
+.cheer { position: fixed; left: 16px; right: 16px; bottom: calc(env(safe-area-inset-bottom) + 156px); z-index: 50; max-width: 480px; margin: 0 auto; display: flex; align-items: center; gap: 14px; padding: 18px; border-radius: var(--r-card); background: var(--surface-2); border: var(--border); color: var(--text); box-shadow: 0 14px 40px rgba(0, 0, 0, .32); overflow: hidden; cursor: pointer; animation: cheerIn .42s cubic-bezier(.3, .7, .4, 1.4) both; }
+html[data-vfix] .cheer { bottom: 156px; }
+.cheer b { display: block; font-family: var(--font-head); font-weight: var(--head-weight); font-size: 20px; line-height: 1.15; }
+.cheer small { display: block; margin-top: 4px; font-size: 14px; color: var(--muted); }
+.cheer .cic { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); }
+.cheer.out { animation: cheerOut .24s cubic-bezier(.4, 0, 1, 1) both; }
+@keyframes cheerIn { from { opacity: 0; transform: translateY(18px) scale(.94); } }
+@keyframes cheerOut { to { opacity: 0; transform: translateY(12px) scale(.97); } }
+.confetti { position: absolute; inset: 0; pointer-events: none; }
+.confetti i { position: absolute; top: -10px; left: var(--x); width: 7px; height: 11px; border-radius: 2px; background: var(--accent); transform: rotate(var(--r)); animation: fall 1.4s var(--d) cubic-bezier(.2, .6, .4, 1) both; opacity: .9; }
+.confetti i:nth-child(3n) { background: var(--accent-2); }
+.confetti i:nth-child(3n+1) { background: var(--muted); }
+@keyframes fall { to { transform: translateY(150px) rotate(calc(var(--r) + 300deg)); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cheer, .cheer.out { animation: none; } }
+.cheer > :not(.confetti) { position: relative; z-index: 1; }
+.cheer .confetti { z-index: 0; }
+.cheer { border: 1.5px solid color-mix(in srgb, var(--accent) 55%, transparent); }
