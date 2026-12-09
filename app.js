@@ -888,11 +888,54 @@ function trendsHtml() {
 }
 
 /* ---------- Login ---------- */
+// A soft, slow drift of motes behind the sign-in screen, in the theme's colours. Hand-written, no library.
+// Off with reduced motion; stops for good once the canvas leaves the page (after sign-in); pauses while the app is hidden.
+function startMotes(cv) {
+  if (!cv || stillMotion()) return;
+  const ctx = cv.getContext('2d');
+  if (!ctx) return;
+  let w = 0, h = 0, cols = [], last = 0, lastCol = 0;
+  const N = 26;
+  const readCols = () => { const cs = getComputedStyle(document.documentElement); cols = ['--accent', '--accent-2', '--muted'].map((v) => cs.getPropertyValue(v).trim() || '#888'); };
+  const size = () => {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    w = cv.clientWidth; h = cv.clientHeight;
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  };
+  const mote = (anywhere) => ({
+    x: Math.random() * w, y: anywhere ? Math.random() * h : h + 10,
+    r: 1.5 + Math.random() * 3.5, vy: 6 + Math.random() * 10, vx: (Math.random() - .5) * 4,
+    ph: Math.random() * 6.28, c: Math.floor(Math.random() * 3), a: .18 + Math.random() * .32
+  });
+  readCols(); size();
+  const motes = Array.from({ length: N }, () => mote(true));
+  const step = (t) => {
+    if (!cv.isConnected) { window.removeEventListener('resize', size); return; }
+    const dt = Math.min(.05, last ? (t - last) / 1000 : 0); last = t;
+    if (t - lastCol > 1500) { readCols(); lastCol = t; }
+    if (cv.clientWidth !== w || cv.clientHeight !== h) size();
+    ctx.clearRect(0, 0, w, h);
+    for (const m of motes) {
+      m.y -= m.vy * dt; m.x += (m.vx + Math.sin(t / 1600 + m.ph) * 3) * dt;
+      if (m.y < -10) Object.assign(m, mote(false));
+      ctx.globalAlpha = m.a * Math.min(1, m.y / (h * .25)); // fade out near the top
+      ctx.fillStyle = cols[m.c];
+      ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, 6.2832); ctx.fill();
+    }
+    if (document.hidden) { last = 0; document.addEventListener('visibilitychange', () => requestAnimationFrame(step), { once: true }); return; }
+    requestAnimationFrame(step);
+  };
+  window.addEventListener('resize', size);
+  requestAnimationFrame(step);
+}
+
 function renderLogin() {
-  $('#app').innerHTML = '<div class="login"><h1>Baby tracker</h1><p class="muted" style="margin:0">Sign in with the account you were set up with.</p>' +
+  $('#app').innerHTML = '<div class="login"><canvas class="motes" aria-hidden="true"></canvas><h1>Baby tracker</h1><p class="muted" style="margin:0">Sign in with the account you were set up with.</p>' +
     '<form id="loginform"><input type="email" id="le" placeholder="Email" autocomplete="username" autocapitalize="none" required aria-label="Email">' +
     '<input type="password" id="lp" placeholder="Password" autocomplete="current-password" required aria-label="Password">' +
     '<div class="err" id="lerr" role="alert"></div><button class="btn primary big" type="submit">Sign in</button></form></div>';
+  startMotes($('.login .motes'));
   $('#loginform').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     if (PREVIEW) { $('#lerr').textContent = 'Preview: sign-in is off.'; return; }
